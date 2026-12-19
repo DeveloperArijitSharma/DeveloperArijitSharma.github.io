@@ -1,0 +1,38 @@
+[
+  {
+    "url": "https://supabase.com/dashboard/favicon/favicon.ico",
+    "path": "assets/asset-001.ico"
+  },
+  {
+    "url": "https://supabase.com/dashboard/img/supabase-logo.svg",
+    "path": "assets/asset-002.svg"
+  },
+  {
+    "url": "https://github.com/DeveloperArijitSharma.png?size=96",
+    "path": "assets/asset-003.jpg"
+  },
+  {
+    "url": "https://supabase.com/dashboard/img/regions/ap-northeast-1.svg",
+    "path": "assets/asset-004.svg"
+  },
+  {
+    "url": "https://supabase.com/dashboard/_vercel/immutable/initial/nitro/InterVariable-Dx4kXJAlti4auUQR.woff2",
+    "path": "assets/asset-005.woff2"
+  },
+  {
+    "url": "https://supabase.com/dashboard/_vercel/immutable/initial/nitro/InterVariable-Italic-DpCbqKDYGHAcpJNi.woff2",
+    "path": "assets/asset-006.woff2"
+  },
+  {
+    "url": "https://supabase.com/dashboard/_vercel/immutable/initial/nitro/manrope-latin-wght-normal-DHIcAJRg58D2EtjC.woff2",
+    "path": "assets/asset-007.woff2"
+  },
+  {
+    "url": "https://supabase.com/dashboard/_vercel/immutable/initial/nitro/SourceCodePro-Variable-BP8Zz55np-Adt4xi.woff2",
+    "path": "assets/asset-008.woff2"
+  },
+  {
+    "url": "https://supabase.com/dashboard/_vercel/immutable/initial/nitro/SourceCodePro-Variable-Italic-eALmlzX7d9EWJKtE.woff2",
+    "path": "assets/asset-009.woff2"
+  }
+]
