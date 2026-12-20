@@ -89,3 +89,20 @@ Calls use browser WebRTC audio/video and Supabase Realtime broadcast signalling.
 
 ### Reminders and storage
 Browser notifications are delivered while the site is open and notification permission is granted; this static site does not provide push notifications after the browser is closed. Cloud file storage is capped at 100 MB per user in both the UI and a database trigger. Apply the migration for server-side enforcement.
+
+
+## v3.0 / v3.1 implementation notes
+
+The GitHub Pages app includes AI study tools, provider selection for Groq or Google Gemini, image and scanned-PDF OCR, .dmg file storage/download, school staff roles, parent progress, AI mock tests, calls, reminders, alarms and in-app School Mail.
+
+Apply migrations in this order after the existing base setup:
+1. database/lodha-inspiro-v3-features.sql
+2. database/lodha-inspiro-v3.1-mail-alarms.sql
+
+The role model is stored in school_user_roles, not editable Auth user metadata. The first administrator must be assigned by a trusted project owner using the one-time SQL statement at the end of the v3 migration. The admin then assigns school roles to registered school accounts.
+
+School Mail only reaches registered Lodha Inspiro accounts; it is not external SMTP email. Browser alarms and reminders are monitored while the site remains open. OCR downloads Tesseract.js and PDF.js from their CDNs and currently recognises English text. DMG images are stored and downloaded; the website does not mount or execute them.
+
+Gemini and Groq API keys configured in the static site are stored in the current browser profile. This is suitable for a personal test environment only; keys in a public static app are not secret. A school-wide deployment should move provider calls to an authenticated server-side function with keys stored as server secrets. Google sign-in also requires a Google OAuth client configured in Supabase Auth.
+
+Audio/video calling requires HTTPS, microphone/camera access, Realtime authorization, and may need a TURN relay on restrictive networks. It should be tested with two signed-in devices before being used by a school.
