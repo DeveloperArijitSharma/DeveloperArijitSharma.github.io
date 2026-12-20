@@ -70,7 +70,7 @@ begin
     return false;
   end if;
   begin
-    v_room := pg_catalog.substring(p_topic from 11)::uuid;
+    v_room := pg_catalog.substr(p_topic,11)::uuid;
   exception when others then
     return false;
   end;
@@ -212,3 +212,74 @@ drop function if exists public.current_school_role();
 
 -- Avoid anonymous email enumeration from this pre-existing RPC.
 revoke all on function public.check_email_exists(text) from public, anon;
+
+
+-- Consolidate classroom course policies to avoid duplicate permissive SELECT paths.
+drop policy if exists "Teachers manage their courses" on public.classroom_courses;
+drop policy if exists "Authenticated users can read courses" on public.classroom_courses;
+create policy "Authenticated users can read courses"
+  on public.classroom_courses for select to authenticated
+  using ((select auth.uid()) is not null);
+create policy "Teachers create their courses"
+  on public.classroom_courses for insert to authenticated
+  with check (teacher_id = (select auth.uid()));
+create policy "Teachers update their courses"
+  on public.classroom_courses for update to authenticated
+  using (teacher_id = (select auth.uid()))
+  with check (teacher_id = (select auth.uid()));
+create policy "Teachers delete their courses"
+  on public.classroom_courses for delete to authenticated
+  using (teacher_id = (select auth.uid()));
+
+-- Use scalar auth.uid() subqueries in existing classroom recording write policies.
+drop policy if exists "students can create own recordings" on public.classroom_recordings;
+create policy "students can create own recordings"
+  on public.classroom_recordings for insert to authenticated
+  with check (student_id = (select auth.uid()));
+drop policy if exists "students can delete own recordings" on public.classroom_recordings;
+create policy "students can delete own recordings"
+  on public.classroom_recordings for delete to authenticated
+  using (student_id = (select auth.uid()));
+
+-- Optimise owner checks in the new student-owned tables.
+drop policy if exists "students manage their reminders" on public.student_reminders;
+create policy "students manage their reminders"
+  on public.student_reminders for all to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+drop policy if exists "students manage their own mock tests" on public.ai_mock_tests;
+create policy "students manage their own mock tests"
+  on public.ai_mock_tests for all to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+drop policy if exists "students view their parent invites" on public.parent_link_invites;
+create policy "students view their parent invites"
+  on public.parent_link_invites for select to authenticated
+  using (student_id = (select auth.uid()));
+drop policy if exists "linked users view parent guardian links" on public.parent_guardians;
+create policy "linked users view parent guardian links"
+  on public.parent_guardians for select to authenticated
+  using (student_id = (select auth.uid()) or guardian_id = (select auth.uid()));
+drop policy if exists "students unlink guardians" on public.parent_guardians;
+create policy "students unlink guardians"
+  on public.parent_guardians for delete to authenticated
+  using (student_id = (select auth.uid()));
+
+-- Folder policies from the existing File Manager migration.
+drop policy if exists "folders owner delete" on public.file_manager_folders;
+create policy "folders owner delete"
+  on public.file_manager_folders for delete to authenticated
+  using (owner_id = (select auth.uid()));
+drop policy if exists "folders owner insert" on public.file_manager_folders;
+create policy "folders owner insert"
+  on public.file_manager_folders for insert to authenticated
+  with check (owner_id = (select auth.uid()));
+drop policy if exists "folders owner select" on public.file_manager_folders;
+create policy "folders owner select"
+  on public.file_manager_folders for select to authenticated
+  using (owner_id = (select auth.uid()));
+drop policy if exists "folders owner update" on public.file_manager_folders;
+create policy "folders owner update"
+  on public.file_manager_folders for update to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
