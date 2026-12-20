@@ -18,7 +18,7 @@ drop policy if exists "school profiles visible to authenticated users" on public
 drop policy if exists "users and admins view school profiles" on public.school_profiles;
 create policy "users and admins view school profiles"
   on public.school_profiles for select to authenticated
-  using (user_id = (select auth.uid()) or public.is_school_admin());
+  using (user_id = (select auth.uid()));
 drop policy if exists "users update their own school profile" on public.school_profiles;
 create policy "users update their own school profile"
   on public.school_profiles for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
@@ -94,9 +94,14 @@ language sql
 stable
 security definer
 set search_path = public
-as $$
+as $
   select public.current_school_role() = 'admin';
-$$;
+$;
+
+drop policy if exists "users and admins view school profiles" on public.school_profiles;
+create policy "users and admins view school profiles"
+  on public.school_profiles for select to authenticated
+  using (user_id = (select auth.uid()) or public.is_school_admin());
 
 alter table public.school_user_roles enable row level security;
 drop policy if exists "users view their own role or admins view all roles" on public.school_user_roles;
