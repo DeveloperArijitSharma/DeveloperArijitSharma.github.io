@@ -673,6 +673,93 @@
     }
     toast('Source added to notebook.');await renderPage();
   }
+
+  async function loadTesseract(){
+    if(window.Tesseract)return window.Tesseract;
+    await new Promise((resolve,reject)=>{
+      const existing=document.querySelector('script[data-inspiro-tesseract]');
+      if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(new Error('Could not load the OCR engine.')),{once:true});return;}
+      const script=document.createElement('script');
+      script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      script.dataset.inspiroTesseract='1';script.onload=resolve;script.onerror=()=>reject(new Error('Could not load the OCR engine.'));document.head.append(script);
+    });
+    if(!window.Tesseract)throw new Error('OCR engine did not initialize.');
+    return window.Tesseract;
+  }
+  async function recogniseImageBlob(blob){
+    const tesseract=await loadTesseract();
+    const worker=await tesseract.createWorker('eng');
+    try{const result=await worker.recognize(blob);return String(result?.data?.text||'').trim();}
+    finally{await worker.terminate();}
+  }
+  async function recognisePdfBlob(blob){
+    if(!window.pdfjsLib){
+      await new Promise((resolve,reject)=>{
+        const existing=document.querySelector('script[data-inspiro-pdfjs]');
+        if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',()=>reject(new Error('Could not load the PDF reader.')),{once:true});return;}
+        const script=document.createElement('script');
+        script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        script.dataset.inspiroPdfjs='1';script.onload=resolve;script.onerror=()=>reject(new Error('Could not load the PDF reader.'));document.head.append(script);
+      });
+    }
+    const pdfjs=window.pdfjsLib;
+    pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    if(pdf.numPages>12)throw new Error('OCR for scanned PDFs is limited to 12 pages per run. Split this PDF and try again.');
+    const tesseract=await loadTesseract();
+    const worker=await tesseract.createWorker('eng');
+    const pages=[];
+    try{
+      for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+        const page=await pdf.getPage(pageNo),base=page.getViewport({scale:1});
+        const scale=Math.min(2.2,1800/Math.max(base.width,base.height));
+        const viewport=page.getViewport({scale});
+        const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        const context=canvas.getContext('2d');if(!context)throw new Error('Canvas is unavailable for PDF OCR.');
+        await page.render({canvasContext:context,viewport}).promise;
+        const result=await worker.recognize(canvas);
+        pages.push('PAGE '+pageNo+'\n'+String(result?.data?.text||'').trim());
+        canvas.width=1;canvas.height=1;
+      }
+    }finally{await worker.terminate();}
+    return pages.join('\n\n').trim();
+  }
+  async function getFileBlob(fileRecord){
+    if(isLive()){
+      const {data,error}=await supa.storage.from('file-manager').download(fileRecord.storage_path);
+      if(error)throw error;return data;
+    }
+    if(fileRecord.data_url)return await (await fetch(fileRecord.data_url)).blob();
+    if(fileRecord.content)return new Blob([fileRecord.content],{type:fileRecord.mime_type||'text/plain'});
+    throw new Error('The local copy of this file is not available.');
+  }
+  async function extractStoredFileText(id){
+    let file=(await loadFiles()).find(item=>item.id===id)||local.files.find(item=>item.id===id);
+    if(!file)throw new Error('File not found.');
+    const extension=String(file.extension||file.name.split('.').pop()).toLowerCase();
+    if(!['png','jpg','jpeg','webp','gif','bmp','tif','tiff','pdf'].includes(extension))throw new Error('OCR works with image files and PDFs. DMG files are stored for download only.');
+    const blob=await getFileBlob(file);
+    let extracted='';
+    if(extension==='pdf'){
+      try{extracted=await extractPdfText(blob);}
+      catch(error){
+        if(!/no selectable text|scanned PDFs need OCR/i.test(error.message||''))throw error;
+        extracted=await recognisePdfBlob(blob);
+      }
+    }else extracted=await recogniseImageBlob(blob);
+    if(!extracted.trim())throw new Error('No readable text was found. Try a clearer image.');
+    if(isLive()){
+      const metadata={...(file.metadata||{}),ocr:{engine:'Tesseract.js',language:'eng',processed_at:nowIso()}};
+      const {error}=await supa.from('file_manager_files').update({content_text:extracted,ai_supported:true,metadata}).eq('id',id).eq('owner_id',userId());
+      if(error)throw error;
+    }else{
+      const localFile=local.files.find(item=>item.id===id);
+      if(localFile){localFile.content=extracted;localFile.ocr_text=extracted;localFile.ai_supported=true;saveLocal();}
+    }
+    modal('Extracted text · '+file.name,'<div class="form-stack"><p class="muted tiny">OCR is complete. Check the extracted text for recognition errors before using it as a study source.</p><textarea class="textarea-input ocr-result-text" rows="14" readonly>'+esc(extracted)+'</textarea><button class="button button-secondary" data-action="copy-text" data-value="'+esc(extracted)+'">'+icon('copy')+' Copy extracted text</button></div>',{wide:true,footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
+    return extracted;
+  }
+
   async function extractPdfText(file){
     if(!window.pdfjsLib){
       await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('Could not load the PDF text reader.'));document.head.append(script);});
@@ -683,9 +770,9 @@
     if(!text.trim())throw new Error('This PDF has no selectable text. Scanned PDFs need OCR before notebook use.');return text.slice(0,80000);
   }
   async function addSourceFile(notebookId,file){
-    const ext=file.name.split('.').pop().toLowerCase();if(!['txt','md','pdf'].includes(ext))throw new Error('Notebook sources support TXT, MD and text-based PDF files.');if(file.size>10*1024*1024)throw new Error('Keep notebook source files under 10 MB.');
+    const ext=file.name.split('.').pop().toLowerCase();if(!['txt','md','pdf','png','jpg','jpeg','webp','gif','bmp','tif','tiff'].includes(ext))throw new Error('Notebook sources support text files, PDFs and image files.');if(file.size>10*1024*1024)throw new Error('Keep notebook source files under 10 MB.');
     let textContent='',base64Data=null,mimeType=file.type|| (ext==='md'?'text/markdown':ext==='pdf'?'application/pdf':'text/plain');
-    if(ext==='pdf')textContent=await extractPdfText(file);else textContent=(await file.text()).slice(0,80000);
+    if(ext==='pdf'){try{textContent=await extractPdfText(file);}catch(error){if(!/no selectable text|scanned PDFs need OCR/i.test(error.message||''))throw error;textContent=await recognisePdfBlob(file);}}else if(['png','jpg','jpeg','webp','gif','bmp','tif','tiff'].includes(ext))textContent=await recogniseImageBlob(file);else textContent=(await file.text()).slice(0,80000);
     await addNotebookSource(notebookId,{title:file.name,textContent,mimeType,base64Data});
   }
   async function removeSource(id){
@@ -774,7 +861,7 @@
     const storagePercent=Math.min(100,Math.round(storageUsed/FILE_QUOTA_BYTES*100));
     let selected=files.filter(f=>fileFilter==='all'||f.category===fileFilter).filter(f=>!fileSearch||f.name.toLowerCase().includes(fileSearch.toLowerCase()));
     if(currentFolder)selected=selected.filter(f=>f.folder_id===currentFolder);
-    const categories=[['all','All files'],['school_work','School work'],['documents','Documents'],['images','Images'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
+    const categories=[['all','All files'],['school_work','School work'],['documents','Documents'],['images','Images'],['system_files','System images (.dmg)'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
     root.innerHTML=`<div class="page-wrap">${pageHeading('File Manager','A single place for school work, notebook exports, AI files and your personal documents.',`<button class="button button-secondary" data-action="create-folder">${icon('folder-plus')} New folder</button><button class="button button-primary" data-action="choose-upload">${icon('upload')} Upload files</button>`)}
       ${errorText?`<div class="key-warning" style="margin-bottom:14px">The cloud File Manager could not load: ${esc(errorText)}. Check the <span class="mono">file_manager_files</span> table, private <span class="mono">file-manager</span> bucket and RLS policies.</div>`:''}
       ${isLive()?`<section class="panel storage-quota-panel"><div class="storage-quota-head"><div><strong>Cloud storage</strong><span>${fmtBytes(storageUsed)} of 100 MB used</span></div><strong>${storagePercent}%</strong></div><div class="storage-quota-track"><span style="width:${storagePercent}%"></span></div><p>Each account has a 100 MB personal storage allowance.</p></section>`:''}
@@ -785,7 +872,7 @@
       </section></div></div>`;
   }
   function categoryForFile(name){
-    const lower=name.toLowerCase(),ext=lower.split('.').pop();if(/notebook|study note/.test(lower))return'notebook_notes';if(/prompt|assistant|ai_work/.test(lower))return'ai_work';if(/school|homework|assignment|classwork|exam|worksheet|project|circular|notice/.test(lower))return'school_work';if(['jpg','jpeg','png','gif','webp','svg'].includes(ext))return'images';if(['pdf','txt','md','doc','docx','xls','xlsx','ppt','pptx','csv'].includes(ext))return'documents';return'personal';
+    const lower=name.toLowerCase(),ext=lower.split('.').pop();if(/notebook|study note/.test(lower))return'notebook_notes';if(/prompt|assistant|ai_work/.test(lower))return'ai_work';if(/school|homework|assignment|classwork|exam|worksheet|project|circular|notice/.test(lower))return'school_work';if(['jpg','jpeg','png','gif','webp','svg','bmp','tif','tiff'].includes(ext))return'images';if(ext==='dmg')return'system_files';if(['pdf','txt','md','doc','docx','xls','xlsx','ppt','pptx','csv'].includes(ext))return'documents';return'personal';
   }
   function safeFileName(name){return name.replace(/[^A-Za-z0-9._ -]/g,'_');}
   async function uploadFiles(files){
@@ -797,7 +884,7 @@
           if(cloudUsage+file.size>FILE_QUOTA_BYTES)throw new Error('This upload would exceed your 100 MB cloud storage quota. Remove files or choose a smaller file.');
           const extension=file.name.split('.').pop().toLowerCase();const path=`${userId()}/${currentFolder?`folders/${currentFolder}`:'root'}/${uid()}_${safeFileName(file.name)}`;
           const {error:uploadError}=await supa.storage.from('file-manager').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(uploadError)throw uploadError;
-          const record={owner_id:userId(),name:file.name,storage_path:path,extension,mime_type:file.type||'application/octet-stream',size_bytes:file.size,category:categoryForFile(file.name),visibility:'personal',ai_supported:['txt','md'].includes(extension),content_text:null,metadata:{source_kind:'personal',import_source:'Browser upload'}};
+          const record={owner_id:userId(),name:file.name,storage_path:path,extension,mime_type:file.type||(extension==='dmg'?'application/x-apple-diskimage':'application/octet-stream'),size_bytes:file.size,category:categoryForFile(file.name),visibility:'personal',ai_supported:['txt','md'].includes(extension),content_text:null,metadata:{source_kind:'personal',import_source:'Browser upload'}};
           let insert=await supa.from('file_manager_files').insert({...record,folder_id:currentFolder});
           if(insert.error&&/folder_id|column/i.test(insert.error.message))insert=await supa.from('file_manager_files').insert(record);
           if(insert.error){await supa.storage.from('file-manager').remove([path]);throw insert.error;}
@@ -805,7 +892,7 @@
         }else{
           if(file.size>1400000)throw new Error('Demo storage supports files up to 1.4 MB. Connect Supabase for larger uploads.');
           const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read file.'));reader.readAsDataURL(file);});
-          const extension=file.name.split('.').pop().toLowerCase();local.files.unshift({id:uid(),name:file.name,extension,mime_type:file.type||'application/octet-stream',size_bytes:file.size,category:categoryForFile(file.name),data_url:dataUrl,content:['txt','md','csv'].includes(extension)?await file.text():null,created_at:nowIso(),folder_id:currentFolder});saveLocal();
+          const extension=file.name.split('.').pop().toLowerCase();local.files.unshift({id:uid(),name:file.name,extension,mime_type:file.type||(extension==='dmg'?'application/x-apple-diskimage':'application/octet-stream'),size_bytes:file.size,category:categoryForFile(file.name),data_url:dataUrl,content:['txt','md','csv'].includes(extension)?await file.text():null,created_at:nowIso(),folder_id:currentFolder});saveLocal();
         }
         count++;
       }catch(error){toast(`${file.name}: ${error.message}`,'error');}
@@ -948,7 +1035,7 @@
   function openCreateFolderModal(){modal('Create folder',`<form data-form="create-folder" id="create-folder-form" class="form-stack"><div class="form-field"><label for="folder-name">Folder name</label><input id="folder-name" class="text-input" placeholder="e.g. Science project" required></div></form>`,{footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="create-folder-form" type="submit">Create folder</button>`});}
   function openRenameFileModal(id){const f=local.files.find(x=>x.id===id);if(!f){if(isLive()){supa.from('file_manager_files').select('name').eq('id',id).single().then(({data})=>openRenameFileModalResolved(id,data?.name||''));return;}}openRenameFileModalResolved(id,f?.name||'');}
   function openRenameFileModalResolved(id,name){modal('Rename file',`<form data-form="rename-file" id="rename-file-form" class="form-stack"><input type="hidden" id="rename-file-id" value="${esc(id)}"><div class="form-field"><label for="rename-file-name">File name</label><input id="rename-file-name" class="text-input" value="${esc(name)}" required></div></form>`,{footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="rename-file-form" type="submit">Save name</button>`});}
-  function openFileActionsModal(id){modal('File actions',`<div class="form-stack"><button class="button button-secondary" data-action="file-download" data-id="${esc(id)}">${icon('download')} Download</button><button class="button button-secondary" data-action="file-rename" data-id="${esc(id)}">${icon('edit')} Rename</button><button class="button button-danger" data-action="file-delete" data-id="${esc(id)}">${icon('trash')} Delete</button></div>`,{footer:`<button class="button button-secondary" data-action="close-modal">Close</button>`});}
+  function openFileActionsModal(id){modal('File actions',`<div class="form-stack"><button class="button button-secondary" data-action="file-download" data-id="${esc(id)}">${icon('download')} Download</button><button class="button button-secondary" data-action="extract-file-ocr" data-id="${esc(id)}">${icon('file-search')} Extract text (OCR)</button><button class="button button-secondary" data-action="file-rename" data-id="${esc(id)}">${icon('edit')} Rename</button><button class="button button-danger" data-action="file-delete" data-id="${esc(id)}">${icon('trash')} Delete</button><p class="tiny muted">.dmg files are stored and downloaded as disk-image files. The website does not open or execute them.</p></div>`,{footer:`<button class="button button-secondary" data-action="close-modal">Close</button>`});}
 
   async function handleActions(event){
     const target=event.target.closest('[data-action]');if(!target)return;
@@ -1002,6 +1089,7 @@
         case'file-delete':closeModal();await deleteFile(id);break;
         case'file-rename':closeModal();openRenameFileModal(id);break;
         case'file-actions':openFileActionsModal(id);break;
+        case'extract-file-ocr':closeModal();await extractStoredFileText(id);break;
         case'chat-filter':chatFilter=target.dataset.filter;selectedChat=null;await renderPage();break;
         case'open-chat':selectedChat=id;await renderPage();break;
         case'create-chat':openCreateChatModal();break;
