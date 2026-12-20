@@ -106,3 +106,8 @@ School Mail only reaches registered Lodha Inspiro accounts; it is not external S
 Gemini and Groq API keys configured in the static site are stored in the current browser profile. This is suitable for a personal test environment only; keys in a public static app are not secret. A school-wide deployment should move provider calls to an authenticated server-side function with keys stored as server secrets. Google sign-in also requires a Google OAuth client configured in Supabase Auth.
 
 Audio/video calling requires HTTPS, microphone/camera access, Realtime authorization, and may need a TURN relay on restrictive networks. It should be tested with two signed-in devices before being used by a school.
+
+
+## Dashboard widgets
+
+Overview includes configurable quick-view widgets for upcoming reminders, AI mock-test progress, alarms, unread School Mail, Parent overview and AI study tools. Widget visibility is stored in the current browser profile.
