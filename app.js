@@ -253,7 +253,7 @@
     session=null;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');selectedNotebook=null;selectedChat=null;showAuth();toast('Signed out.');
   }
   function navigate(page){
-    if(!page)return;currentPage=page;selectedNotebook=null;closeMobileSidebar();
+    if(!page)return;if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
     $$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
     const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||'Overview';$('#breadcrumb-current').textContent=label;
     renderPage();
@@ -381,7 +381,7 @@
       (isAdmin?'<section class="panel feature-form-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Add a staff member</div><div class="panel-subtitle">The person must already have registered with this workspace.</div></div></div><form data-form="add-school-staff" class="form-stack"><div class="form-row"><div class="form-field"><label for="staff-email">Registered account email</label><input id="staff-email" class="text-input" type="email" required></div><div class="form-field"><label for="staff-title">Role title</label><input id="staff-title" class="text-input" placeholder="e.g. Science teacher" required></div></div><div class="form-field"><label for="staff-subjects">Subjects (comma separated)</label><input id="staff-subjects" class="text-input" placeholder="Biology, Chemistry"></div><button class="button button-primary" type="submit">Add staff member</button></form></section>':'')+'</div>';
   }
   let callPeer=null,callChannel=null,callLocalStream=null,callRoom=null,callInitiator=false,callOfferSent=false,callPendingCandidates=[];
-  async function sendCallSignal(payload){if(!callChannel)return;const {error}=await callChannel.send({type:'broadcast',event:'signal',payload:Object.assign({sender:userId()},payload)});if(error)throw error;}
+  async function sendCallSignal(payload){if(!callChannel)return;const status=await callChannel.send({type:'broadcast',event:'signal',payload:Object.assign({sender:userId()},payload)});if(status!=='ok'&&status?.status!=='ok')throw new Error('Realtime did not deliver the call signal.');}
   async function handleCallSignal(payload){
     if(!payload||payload.sender===userId()||!callPeer)return;
     if(payload.type==='ready'&&callInitiator&&!callOfferSent){callOfferSent=true;const offer=await callPeer.createOffer();await callPeer.setLocalDescription(offer);await sendCallSignal({type:'offer',sdp:offer});}
@@ -839,7 +839,7 @@
   function closeModal(){$('#modal-root').innerHTML='';}
   function openAiKeyModal(){navigate('settings');settingsTab='ai';renderPage();}
   function showSqlSetup(){
-    const body=`<div class="form-stack"><p class="muted tiny">Apply the supplied SQL files in your Supabase SQL Editor. The Flutter project already includes the notebook, classroom, file-storage and messaging additions.</p><div class="code-block">1. supabase_notebooks_schema.sql\n2. supabase_classroom_schema.sql\n3. 20260908150000_add_file_manager_storage.sql\n4. supabase_messaging_schema.sql\n5. supabase_security_hardening.sql</div><div class="key-warning">Your current source bundle references <span class="mono">file_manager_folders</span> and folder metadata as well. The included folder migration adds the missing folder table if it is not already present. Review policies before running it on an existing production database.</div><p class="tiny muted">The app's messages and announcements depend on existing tables not fully defined in the supplied SQL files. If those tables are missing, their pages will show a clear query error instead of pretending to sync.</p></div>`;
+    const body=`<div class="form-stack"><p class="muted tiny">Apply the supplied SQL files in your Supabase SQL Editor. First run the existing base setup and the original notebook, classroom, storage and messaging migrations. Then run the v3 feature migration.</p><div class="code-block">1. Existing base setup bundle\n2. Existing notebook, classroom, storage and messaging migrations\n3. database/lodha-inspiro-v3-features.sql\n4. Enable Google provider in Supabase Auth if needed\n5. Assign the first school admin using the SQL comment in the migration</div><div class="key-warning">Your current source bundle references <span class="mono">file_manager_folders</span> and folder metadata as well. The included folder migration adds the missing folder table if it is not already present. Review policies before running it on an existing production database.</div><p class="tiny muted">The app's messages and announcements depend on existing tables not fully defined in the supplied SQL files. If those tables are missing, their pages will show a clear query error instead of pretending to sync.</p></div>`;
     modal('Database setup checklist',body,{footer:`<button class="button button-secondary" data-action="close-modal">Close</button><button class="button button-primary" data-action="download-sql">${icon('download')} Download setup SQL</button>`});
   }
   function openAiKeyModalInline(){
