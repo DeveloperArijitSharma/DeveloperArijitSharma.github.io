@@ -431,10 +431,47 @@
       '<section id="call-live-panel" class="panel call-live-panel hidden"><div class="panel-header"><div><div class="panel-title">Call room <span id="call-active-code"></span></div><div class="panel-subtitle">Share this link with the person you are calling.</div></div><button class="button button-danger" data-action="end-call">'+icon('phone-off')+' End call</button></div><div class="call-link-row"><input id="call-invite-link" class="text-input" readonly><button class="button button-secondary" data-action="copy-call-link">'+icon('copy')+' Copy link</button></div><div class="call-video-grid"><div><video id="call-local-video" autoplay playsinline muted></video><span>You</span></div><div><video id="call-remote-video" autoplay playsinline></video><span>Other participant</span></div></div><div class="call-controls"><button class="button button-secondary button-small" data-action="toggle-mic">Mute microphone</button><button class="button button-secondary button-small" data-action="toggle-camera">Turn camera off</button></div><p class="tiny muted">Your browser asks for microphone and camera access when you start or join. Calls are not recorded by this app.</p></section></div>';
   }
 
+
+  async function runAiTool(){
+    const task=$('#ai-tool-task')?.value||'explain';
+    const subject=$('#ai-tool-subject')?.value.trim()||'';
+    const material=$('#ai-tool-material')?.value.trim()||'';
+    if(!subject&&!material)throw new Error('Enter a topic or paste learning material first.');
+    const instructions={
+      explain:'Explain this clearly to a school student using simple language, a short example, and a concise recap.',
+      summarize:'Create a structured summary with headings, important facts, and a short recap. Do not add unsupported facts.',
+      flashcards:'Create useful question-and-answer flashcards from the supplied topic/material. Return 8 to 12 cards.',
+      studyplan:'Create a realistic 7-day study plan with short sessions, breaks, revision, and self-checks. Do not recommend excessive study hours.',
+      revision:'Create concise revision notes with key terms, definitions, steps, and a quick self-check section.',
+      practice:'Create 10 original practice questions, then place the answer key and explanations at the end.'
+    };
+    const button=$('button[type="submit"]',$('#ai-tool-form'));if(button){button.disabled=true;button.textContent='Generating…';}
+    try{
+      const prompt=(subject?'Topic: '+subject+'\n\n':'')+(material?'Learning material:\n'+material:'');
+      const result=await callAI([
+        {role:'system',content:'You are Lodha Inspiro Study AI. Be accurate, age-appropriate, encouraging, and clear. Do not invent source facts. Do not create a stressful or excessive study schedule.'},
+        {role:'user',content:instructions[task]+'\n\n'+prompt}
+      ],{temperature:.35,maxTokens:2200});
+      const output=$('#ai-tool-output');
+      if(output)output.innerHTML='<div class="ai-tool-result">'+esc(result).replace(/\n/g,'<br>')+'</div>';
+      prefs.lastAiToolTask=task;persistPrefs();
+    }finally{if(button){button.disabled=false;button.innerHTML=icon('sparkles')+' Generate with AI';}}
+  }
+  function renderAiTools(root){
+    root.innerHTML='<div class="page-wrap">'+pageHeading('AI study tools','Generate clearer explanations, revision material, flashcards and practice activities.')+
+      '<section class="panel ai-tool-panel"><div class="panel-header"><div><div class="panel-title">Choose a study tool</div><div class="panel-subtitle">Active provider: '+esc((prefs.aiProvider||'groq').toUpperCase())+'</div></div><span class="badge info">STUDY AI</span></div>'+
+      '<form data-form="ai-tool" id="ai-tool-form" class="form-stack feature-form">'+
+      '<div class="form-field"><label for="ai-tool-task">What should AI create?</label><select id="ai-tool-task" class="select-input"><option value="explain">Explain a topic simply</option><option value="summarize">Summarize notes</option><option value="flashcards">Create flashcards</option><option value="studyplan">Build a 7-day study plan</option><option value="revision">Create revision notes</option><option value="practice">Create practice questions</option></select></div>'+
+      '<div class="form-field"><label for="ai-tool-subject">Subject or topic</label><input id="ai-tool-subject" class="text-input" maxlength="140" placeholder="e.g. Biology · The digestive system"></div>'+
+      '<div class="form-field"><label for="ai-tool-material">Paste your notes or learning material</label><textarea id="ai-tool-material" class="textarea-input" rows="8" maxlength="16000" placeholder="Paste text here, or enter only a topic above."></textarea></div>'+
+      '<button class="button button-primary" type="submit">'+icon('sparkles')+' Generate with AI</button></form></section>'+
+      '<section class="panel ai-tool-output-panel" id="ai-tool-output"><div class="empty-state"><div class="empty-state-icon">'+icon('sparkles')+'</div><h3>Your study material will appear here</h3><p>Choose a tool and provide a topic or notes to get started.</p></div></section></div>';
+  }
+
   async function renderPage(){
     const root=$('#page-content');root.innerHTML=`<section class="page-loading">${supabaseLoader()}<span>Loading workspace</span></section>`;
     try{
-      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
+      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
     }catch(error){console.error(error);root.innerHTML=`<div class="page-wrap"><div class="page-heading"><div><h1>Something needs attention</h1><p>${esc(error.message||'The page could not load.')}</p></div><button class="button button-secondary" data-action="refresh-page">${icon('refresh')} Retry</button></div></div>`;}
   }
 
@@ -1000,6 +1037,7 @@
         case'create-chat':await createChat($('#chat-name').value,$('#chat-type').value);closeModal();break;
         case'create-reminder':await createReminder($('#reminder-title').value,$('#reminder-note').value,$('#reminder-due').value);break;
         case'generate-mock-test':await generateMockTest(form);break;
+        case'ai-tool':await runAiTool();break;
         case'submit-mock-test':await submitMockTest(form);break;
         case'join-call':await joinCallRoom($('#call-code').value);break;
         case'accept-parent-invite':{if(!isLive())throw new Error('Parent linking requires a connected Supabase account.');const code=$('#parent-invite-code').value.trim();const {error}=await supa.rpc('accept_parent_invite',{p_code:code});if(error)throw error;toast('Parent and student accounts are now linked.');await renderPage();break;}
