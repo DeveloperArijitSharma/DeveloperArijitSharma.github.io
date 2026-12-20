@@ -15,8 +15,10 @@ create table if not exists public.school_profiles (
 );
 alter table public.school_profiles enable row level security;
 drop policy if exists "school profiles visible to authenticated users" on public.school_profiles;
-create policy "school profiles visible to authenticated users"
-  on public.school_profiles for select to authenticated using (true);
+drop policy if exists "users and admins view school profiles" on public.school_profiles;
+create policy "users and admins view school profiles"
+  on public.school_profiles for select to authenticated
+  using (user_id = (select auth.uid()) or public.is_school_admin());
 drop policy if exists "users update their own school profile" on public.school_profiles;
 create policy "users update their own school profile"
   on public.school_profiles for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
@@ -548,3 +550,25 @@ grant execute on function public.is_school_staff() to authenticated;
 grant execute on function public.is_school_admin() to authenticated;
 grant execute on function public.is_call_room_member(uuid) to authenticated;
 grant execute on function public.can_access_call_topic(text) to authenticated;
+
+
+create or replace function public.resolve_school_mail_recipient(p_email text)
+returns table(user_id uuid,email text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  if p_email is null or length(trim(p_email)) = 0 then
+    raise exception 'Enter a registered school email address.';
+  end if;
+  return query
+    select sp.user_id,sp.email
+    from public.school_profiles sp
+    where lower(sp.email) = lower(trim(p_email))
+    limit 1;
+end;
+$$;
+revoke all on function public.resolve_school_mail_recipient(text) from public, anon;
+grant execute on function public.resolve_school_mail_recipient(text) to authenticated;
