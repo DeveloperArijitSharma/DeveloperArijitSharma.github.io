@@ -208,7 +208,7 @@
     $('#auth-switch').addEventListener('click',()=>setAuthMode(!authIsSignup));
     $('#auth-form').addEventListener('submit',handleAuthSubmit);
     $('#google-signin')?.addEventListener('click',handleGoogleSignIn);
-    startReminderMonitor();
+    startReminderMonitor();startAlarmMonitor();
     $('#demo-enter').addEventListener('click',()=>{isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};localStorage.setItem('lodha_inspiro_demo','1');showShell();toast('Demo workspace ready. Your changes stay in this browser.');});
     $('#mobile-menu').addEventListener('click',toggleMobileSidebar);$('#mobile-scrim').addEventListener('click',closeMobileSidebar);
     $('#sidebar-collapse').addEventListener('click',()=>$('#sidebar').classList.toggle('collapsed'));
@@ -468,10 +468,172 @@
       '<section class="panel ai-tool-output-panel" id="ai-tool-output"><div class="empty-state"><div class="empty-state-icon">'+icon('sparkles')+'</div><h3>Your study material will appear here</h3><p>Choose a tool and provide a topic or notes to get started.</p></div></section></div>';
   }
 
+
+  let mailFolder='inbox',selectedMailId=null,mailRowsCache=[];
+  local.mailMessages=local.mailMessages||[];
+  local.alarms=local.alarms||[];
+  const MAIL_FOLDERS=[['inbox','Inbox'],['sent','Sent'],['drafts','Drafts']];
+  function localMailRows(){
+    return (local.mailMessages||[]).filter(m=>{
+      if(mailFolder==='inbox')return m.recipient_id===userId()&&m.status==='sent';
+      if(mailFolder==='sent')return m.sender_id===userId()&&m.status==='sent';
+      return m.sender_id===userId()&&m.status==='draft';
+    }).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+  }
+  async function loadMailRows(){
+    if(!isLive())return localMailRows();
+    let query=supa.from('school_mail_messages').select('*').order('created_at',{ascending:false}).limit(100);
+    if(mailFolder==='inbox')query=query.eq('recipient_id',userId()).eq('status','sent');
+    else if(mailFolder==='sent')query=query.eq('sender_id',userId()).eq('status','sent');
+    else query=query.eq('sender_id',userId()).eq('status','draft');
+    const {data,error}=await query;if(error)throw error;return data||[];
+  }
+  async function openMailMessage(id){
+    let item;
+    if(isLive()){
+      const {data,error}=await supa.from('school_mail_messages').select('*').eq('id',id).single();
+      if(error)throw error;item=data;
+      if(mailFolder==='inbox'&&!item.read_at){const {error:readError}=await supa.rpc('mark_school_mail_read',{p_mail_id:id});if(readError)throw readError;item.read_at=nowIso();}
+    }else item=local.mailMessages.find(m=>m.id===id);
+    selectedMailId=id;mailRowsCache=await loadMailRows();await renderPage();
+  }
+  function openComposeMail(draft=null,replyTo=null){
+    const initial=draft||{};
+    const to=replyTo?(replyTo.sender_email||''):(initial.recipient_email||'');
+    const subject=replyTo?(String(replyTo.subject||'').startsWith('Re:')?replyTo.subject:'Re: '+(replyTo.subject||'')):(initial.subject||'');
+    const body=replyTo?'\n\n\n----- Original message -----\n'+String(replyTo.body||''):String(initial.body||'');
+    const thread=replyTo?(replyTo.thread_id||replyTo.id||''):(initial.thread_id||'');
+    const draftId=initial.status==='draft'?initial.id:'';
+    modal(draft?'Edit draft':'New school mail',
+      '<form data-form="compose-mail" id="compose-mail-form" class="form-stack">'+
+      '<input type="hidden" id="mail-draft-id" value="'+esc(draftId)+'"><input type="hidden" id="mail-thread-id" value="'+esc(thread)+'">'+
+      '<div class="form-field"><label for="mail-to">To (registered school email)</label><input id="mail-to" class="text-input" type="email" value="'+esc(to)+'" placeholder="teacher@school.edu" required></div>'+
+      '<div class="form-field"><label for="mail-subject">Subject</label><input id="mail-subject" class="text-input" maxlength="180" value="'+esc(subject)+'" placeholder="Subject" required></div>'+
+      '<div class="form-field"><label for="mail-body">Message</label><textarea id="mail-body" class="textarea-input" rows="9" maxlength="12000" required>'+esc(body)+'</textarea></div>'+
+      '<p class="tiny muted">School Mail is in-app communication between registered Lodha Inspiro accounts. It does not send to external email addresses.</p></form>',
+      {wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-secondary" data-action="save-mail-draft">Save draft</button><button class="button button-primary" form="compose-mail-form" type="submit">'+icon('send')+' Send mail</button>'});
+  }
+  async function saveMailDraft(){
+    const draftId=$('#mail-draft-id')?.value||'';
+    const row={sender_id:userId(),sender_email:userEmail(),recipient_email:($('#mail-to')?.value||'').trim().toLowerCase()||null,subject:($('#mail-subject')?.value||'').trim(),body:($('#mail-body')?.value||'').trim(),thread_id:$('#mail-thread-id')?.value||null,status:'draft'};
+    if(!row.subject&&!row.body)throw new Error('Write a subject or message before saving a draft.');
+    if(isLive()){
+      if(draftId){const {error}=await supa.from('school_mail_messages').update(row).eq('id',draftId).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}
+      else{const {error}=await supa.from('school_mail_messages').insert(row);if(error)throw error;}
+    }else{
+      if(draftId){const item=local.mailMessages.find(m=>m.id===draftId);if(item)Object.assign(item,row, {updated_at:nowIso()});}
+      else local.mailMessages.unshift({...row,id:uid(),created_at:nowIso(),updated_at:nowIso()});
+      saveLocal();
+    }
+    closeModal();mailFolder='drafts';selectedMailId=null;await renderPage();toast('Draft saved.');
+  }
+  async function sendSchoolMail(form){
+    const email=$('#mail-to').value.trim().toLowerCase(),subject=$('#mail-subject').value.trim(),body=$('#mail-body').value.trim();
+    if(!email||!subject||!body)throw new Error('Enter a recipient, subject and message.');
+    if(email===userEmail().toLowerCase())throw new Error('Choose another school account as the recipient.');
+    let recipientId;
+    if(isLive()){
+      const {data,error}=await supa.from('school_profiles').select('user_id,email').eq('email',email).maybeSingle();
+      if(error)throw error;if(!data)throw new Error('No registered school account was found for '+email+'.');
+      recipientId=data.user_id;
+    }else recipientId='demo-'+email;
+    const draftId=$('#mail-draft-id').value;
+    const row={sender_id:userId(),sender_email:userEmail(),recipient_id:recipientId,recipient_email:email,subject,body,thread_id:$('#mail-thread-id').value||null,status:'sent',sent_at:nowIso()};
+    if(isLive()){
+      if(draftId){const {error}=await supa.from('school_mail_messages').update(row).eq('id',draftId).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}
+      else{const {error}=await supa.from('school_mail_messages').insert(row);if(error)throw error;}
+    }else{
+      if(draftId){const item=local.mailMessages.find(m=>m.id===draftId);if(item)Object.assign(item,row,{updated_at:nowIso()});}
+      else local.mailMessages.unshift({...row,id:uid(),created_at:nowIso(),updated_at:nowIso(),read_at:null});
+      saveLocal();
+    }
+    closeModal();mailFolder='sent';selectedMailId=null;await renderPage();toast('Mail sent inside the workspace.');
+  }
+  async function renderMail(root){
+    let rows=[],problem='';try{rows=await loadMailRows();}catch(error){problem=error.message;}
+    mailRowsCache=rows;
+    let active=rows.find(m=>m.id===selectedMailId)||null;
+    if(selectedMailId&&!active)selectedMailId=null;
+    const unread=mailFolder==='inbox'?rows.filter(m=>!m.read_at).length:0;
+    const nav=MAIL_FOLDERS.map(([key,label])=>'<button class="mail-folder '+(mailFolder===key?'active':'')+'" data-action="mail-folder" data-folder="'+key+'"><span>'+icon(key==='inbox'?'inbox':key==='sent'?'send':'file-text')+'</span><span>'+label+'</span>'+(key==='inbox'&&unread?'<b>'+unread+'</b>':'')+'</button>').join('');
+    const list=rows.map(m=>'<button class="mail-row '+(m.id===selectedMailId?'active':'')+' '+(!m.read_at&&mailFolder==='inbox'?'unread':'')+'" data-action="open-mail" data-id="'+esc(m.id)+'"><span class="mail-row-avatar">'+esc(initials(mailFolder==='sent'?m.recipient_email:m.sender_email))+'</span><span class="mail-row-copy"><strong>'+esc(m.subject||'(No subject)')+'</strong><small>'+esc(mailFolder==='sent'?'To: '+(m.recipient_email||''):'From: '+(m.sender_email||''))+'</small><span>'+esc(String(m.body||'').slice(0,95))+'</span></span><time>'+esc(fmtDate(m.created_at))+'</time></button>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('mail')+'</div><h3>No messages here</h3><p>Your '+mailFolder+' messages will appear in this folder.</p></div>';
+    let detail='<div class="empty-state mail-empty"><div class="empty-state-icon">'+icon('mail')+'</div><h3>Select a message</h3><p>Open a message from the list to read it.</p></div>';
+    if(active){
+      detail='<article class="mail-detail"><div class="mail-detail-top"><div><span class="badge info">'+esc(mailFolder.toUpperCase())+'</span><h2>'+esc(active.subject||'(No subject)')+'</h2><p class="muted small">'+esc(fmtTime(active.created_at))+'</p></div>'+(mailFolder==='drafts'?'<button class="button button-secondary button-small" data-action="edit-mail-draft" data-id="'+esc(active.id)+'">'+icon('edit')+' Edit draft</button>':'')+'</div>'+
+        '<div class="mail-addresses"><div><span>From</span><strong>'+esc(active.sender_email||'Workspace user')+'</strong></div><div><span>To</span><strong>'+esc(active.recipient_email||'Not addressed yet')+'</strong></div></div>'+
+        '<div class="mail-body">'+esc(active.body||'').replace(/\n/g,'<br>')+'</div>'+
+        (mailFolder==='inbox'&&active.status==='sent'?'<div class="mail-detail-actions"><button class="button button-primary" data-action="reply-mail" data-id="'+esc(active.id)+'">'+icon('reply')+' Reply</button></div>':'')+'</article>';
+    }
+    root.innerHTML='<div class="page-wrap">'+pageHeading('School Mail','Private in-app mail for students, teachers and school staff.','<button class="button button-primary" data-action="compose-mail">'+icon('plus')+' Compose</button>')+
+      (problem?'<div class="key-warning">School Mail needs the v3.1 database migration. '+esc(problem)+'</div>':'')+
+      '<section class="panel school-mail-layout"><aside class="mail-sidebar"><div class="mail-sidebar-label">MAILBOX</div>'+nav+'</aside><div class="mail-list">'+list+'</div><section class="mail-reading-pane">'+detail+'</section></section></div>';
+  }
+  async function loadAlarms(){
+    if(!isLive())return local.alarms||[];
+    const {data,error}=await supa.from('student_alarms').select('*').eq('owner_id',userId()).order('time_local',{ascending:true});if(error)throw error;return data||[];
+  }
+  async function createAlarm(label,time,days){
+    const clean=label.trim();if(!clean||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('Enter an alarm label and a valid time.');
+    if(!days.length)throw new Error('Choose at least one day for this alarm.');
+    if(isLive()){const {error}=await supa.from('student_alarms').insert({owner_id:userId(),label:clean,time_local:time,days,enabled:true});if(error)throw error;}
+    else{local.alarms.push({id:uid(),owner_id:userId(),label:clean,time_local:time,days,enabled:true,last_triggered_on:null,created_at:nowIso()});saveLocal();}
+    await renderPage();toast('Alarm saved.');
+  }
+  async function toggleAlarm(id,enabled){
+    if(isLive()){const {error}=await supa.from('student_alarms').update({enabled}).eq('id',id).eq('owner_id',userId());if(error)throw error;}
+    else{const alarm=local.alarms.find(a=>a.id===id);if(alarm)alarm.enabled=enabled;saveLocal();}
+    await renderPage();
+  }
+  async function deleteAlarm(id){
+    if(!confirm('Delete this alarm?'))return;
+    if(isLive()){const {error}=await supa.from('student_alarms').delete().eq('id',id).eq('owner_id',userId());if(error)throw error;}
+    else{local.alarms=local.alarms.filter(a=>a.id!==id);saveLocal();}
+    await renderPage();toast('Alarm deleted.');
+  }
+  function playAlarmTone(){
+    try{
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+      const context=new AudioContextClass();const oscillator=context.createOscillator(),gain=context.createGain();
+      oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(.16,context.currentTime+.03);gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.45);
+      oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+.48);oscillator.onended=()=>context.close();
+    }catch(error){console.debug('Alarm sound unavailable:',error.message);}
+  }
+  async function checkDueAlarms(){
+    if(!session)return;
+    const now=new Date(),time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    try{
+      const rows=await loadAlarms();
+      for(const alarm of rows){
+        if(!alarm.enabled||alarm.time_local!==time||!(alarm.days||[]).includes(now.getDay())||alarm.last_triggered_on===today)continue;
+        if('Notification' in window&&Notification.permission==='granted')new Notification('Lodha Inspiro alarm',{body:alarm.label,tag:'alarm-'+alarm.id});
+        playAlarmTone();
+        if(isLive())await supa.from('student_alarms').update({last_triggered_on:today}).eq('id',alarm.id).eq('owner_id',userId());
+        else{const item=local.alarms.find(a=>a.id===alarm.id);if(item)item.last_triggered_on=today;saveLocal();}
+        toast('Alarm: '+alarm.label);
+      }
+    }catch(error){console.debug('Alarm monitor:',error.message);}
+  }
+  function startAlarmMonitor(){
+    if(window.__inspiroAlarmTimer)return;
+    window.__inspiroAlarmTimer=window.setInterval(checkDueAlarms,10000);
+  }
+  async function renderAlarms(root){
+    let rows=[],problem='';try{rows=await loadAlarms();}catch(error){problem=error.message;}
+    const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const list=rows.map(alarm=>'<article class="alarm-row"><div class="alarm-time">'+esc(alarm.time_local)+'</div><div class="alarm-copy"><strong>'+esc(alarm.label)+'</strong><small>'+(alarm.days||[]).map(d=>days[Number(d)]||'?').join(' · ')+'</small></div><label class="alarm-switch"><input type="checkbox" data-action="alarm-toggle" data-id="'+esc(alarm.id)+'" '+(alarm.enabled?'checked':'')+'><span></span></label><button class="icon-action danger-action" data-action="alarm-delete" data-id="'+esc(alarm.id)+'" title="Delete alarm">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('alarm-clock')+'</div><h3>No alarms set</h3><p>Create a repeating alarm for your school mornings or revision routine.</p></div>';
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Alarms','Set repeating alarms for classes, study sessions and daily routines.','<button class="button button-secondary" data-action="enable-alarm-notifications">'+icon('bell')+' Enable alerts and sound</button>')+
+      (problem?'<div class="key-warning">'+esc(problem)+'. Apply the v3.1 feature migration to enable cloud alarms.</div>':'')+
+      '<section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create an alarm</div><div class="panel-subtitle">Alerts can ring while the website is open. Keep this browser tab open for scheduled alarms.</div></div></div>'+
+      '<form data-form="create-alarm" class="form-stack feature-form"><div class="form-row"><div class="form-field"><label for="alarm-label">Alarm name</label><input class="text-input" id="alarm-label" maxlength="80" placeholder="School morning" required></div><div class="form-field"><label for="alarm-time">Time</label><input class="text-input" id="alarm-time" type="time" required></div></div>'+
+      '<div class="form-field"><label>Repeat on</label><div class="alarm-days">'+days.map((d,i)=>'<label><input type="checkbox" name="alarm-day" value="'+i+'" '+(i>0&&i<6?'checked':'')+'><span>'+d+'</span></label>').join('')+'</div></div><button class="button button-primary" type="submit">'+icon('plus')+' Save alarm</button></form></section>'+
+      '<section class="panel" style="margin-top:14px"><div class="panel-header"><div><div class="panel-title">Your alarms</div><div class="panel-subtitle">'+rows.length+' saved alarms</div></div></div><div class="alarm-list">'+list+'</div></section></div>';
+  }
+
   async function renderPage(){
     const root=$('#page-content');root.innerHTML=`<section class="page-loading">${supabaseLoader()}<span>Loading workspace</span></section>`;
     try{
-      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
+      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
     }catch(error){console.error(error);root.innerHTML=`<div class="page-wrap"><div class="page-heading"><div><h1>Something needs attention</h1><p>${esc(error.message||'The page could not load.')}</p></div><button class="button button-secondary" data-action="refresh-page">${icon('refresh')} Retry</button></div></div>`;}
   }
 
@@ -1043,6 +1205,16 @@
     try{
       switch(action){
         case'close-modal':closeModal();break;
+        case'compose-mail':openComposeMail();break;
+        case'edit-mail-draft':{const draft=mailRowsCache.find(m=>m.id===id);if(!draft)throw new Error('Draft not found.');openComposeMail(draft);break;}
+        case'save-mail-draft':await saveMailDraft();break;
+        case'mail-folder':mailFolder=target.dataset.folder;selectedMailId=null;await renderPage();break;
+        case'open-mail':await openMailMessage(id);break;
+        case'reply-mail':{const message=mailRowsCache.find(m=>m.id===id);if(!message)throw new Error('Message not found.');openComposeMail(null,message);break;}
+        case'delete-mail-draft':{if(isLive()){const {error}=await supa.from('school_mail_messages').delete().eq('id',id).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}else{local.mailMessages=local.mailMessages.filter(m=>m.id!==id);saveLocal();}selectedMailId=null;await renderPage();break;}
+        case'alarm-toggle':await toggleAlarm(id,target.checked);break;
+        case'alarm-delete':await deleteAlarm(id);break;
+        case'enable-alarm-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const alarmPermission=await Notification.requestPermission();playAlarmTone();toast(alarmPermission==='granted'?'Alarm alerts and sound are enabled while this site stays open.':'Notification permission was not granted.',alarmPermission==='granted'?'success':'error');break;
         case'google-signin':await handleGoogleSignIn();break;
         case'enable-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const notificationPermission=await Notification.requestPermission();toast(notificationPermission==='granted'?'Study reminders can now notify you while this site is open.':'Notification permission was not granted.',notificationPermission==='granted'?'success':'error');break;
         case'reminder-done':await updateReminder(id,{completed:true});toast('Reminder completed.');break;
@@ -1124,8 +1296,11 @@
         case'rename-file':await renameFile($('#rename-file-id').value,$('#rename-file-name').value);closeModal();break;
         case'create-chat':await createChat($('#chat-name').value,$('#chat-type').value);closeModal();break;
         case'create-reminder':await createReminder($('#reminder-title').value,$('#reminder-note').value,$('#reminder-due').value);break;
+        case'compose-mail':await sendSchoolMail(form);break;
+        case'create-alarm':{const days=[...form.querySelectorAll('input[name="alarm-day"]:checked')].map(x=>Number(x.value));await createAlarm($('#alarm-label').value,$('#alarm-time').value,days);break;}
         case'generate-mock-test':await generateMockTest(form);break;
         case'ai-tool':await runAiTool();break;
+        case'compose-mail':openComposeMail();break;
         case'submit-mock-test':await submitMockTest(form);break;
         case'join-call':await joinCallRoom($('#call-code').value);break;
         case'accept-parent-invite':{if(!isLive())throw new Error('Parent linking requires a connected Supabase account.');const code=$('#parent-invite-code').value.trim();const {error}=await supa.rpc('accept_parent_invite',{p_code:code});if(error)throw error;toast('Parent and student accounts are now linked.');await renderPage();break;}
