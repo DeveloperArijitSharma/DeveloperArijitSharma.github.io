@@ -1154,6 +1154,7 @@
       '<div class="form-field"><label for="gemini-model">Gemini model</label><select id="gemini-model" class="select-input">'+
       '<option value="gemini-3.8-flash" '+(model==='gemini-3.8-flash'?'selected':'')+'>Gemini 3.8 Flash</option>'+
       '<option value="gemini-3.5-flash-lite" '+(model==='gemini-3.5-flash-lite'?'selected':'')+'>Gemini 3.5 Flash-Lite</option>'+
+      '<option value="gemini-4-hydrogen" '+(model==='gemini-4-hydrogen'?'selected':'')+'>Gemini 4 Hydrogen</option>'+
       '<option value="gemini-4-neon" '+(model==='gemini-4-neon'?'selected':'')+'>Gemini 4 Neon</option>'+
       '<option value="gemini-4-carbon" '+(model==='gemini-4-carbon'?'selected':'')+'>Gemini 4 Carbon</option></select><span class="hint">Model availability depends on your Google AI Studio project and API access.</span></div>'+
       '<div class="key-warning">Keys saved here are stored in this browser profile and sent from the browser to the selected provider. Do not use personal keys on shared devices. A public school deployment should move provider keys behind a secured server-side function.</div>'+
@@ -1361,8 +1362,8 @@
     const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
   function downloadSqlBundle(){
-    ['database/lodha-inspiro-setup-bundle.sql','database/lodha-inspiro-v3-features.sql','database/lodha-inspiro-v3.1-mail-alarms.sql','database/lodha-inspiro-v3.2-security-hardening.sql'].forEach((path,index)=>{const link=document.createElement('a');link.href=path;link.download=path.split('/').pop();document.body.append(link);window.setTimeout(()=>{link.click();link.remove();},index*350);});
-    toast('Base setup and v3 feature migrations downloaded. Review both before running on your live project.');
+    ['database/lodha-inspiro-setup-bundle.sql','database/lodha-inspiro-v3-features.sql','database/lodha-inspiro-v3.1-mail-alarms.sql','database/lodha-inspiro-v3.2-security-hardening.sql','database/lodha-inspiro-v3.3-private-helpers.sql'].forEach((path,index)=>{const link=document.createElement('a');link.href=path;link.download=path.split('/').pop();document.body.append(link);window.setTimeout(()=>{link.click();link.remove();},index*350);});
+    toast('All base and v3 setup migrations downloaded. Review and apply them in order in Supabase.');
   }
 
   // Use local connection overrides saved from the Settings page.
