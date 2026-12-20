@@ -50,6 +50,10 @@
     'database':'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     'activity':'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     'shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
+    'users':'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    'video':'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+    'phone-off':'<path d="M10.5 6.5 9 3H5L3 7c1.5 6.5 7 12 13.5 13.5l2-2v-4l-3.5-1.5-2 2a12 12 0 0 1-4.5-4.5Z"/><path d="m3 3 18 18"/>',
+    'check-circle':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
     'key':'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9 2 2-3 3 2 2-3 3-2-2-3 3"/>',
     'book':'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
     'file':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>',
@@ -122,6 +126,11 @@
   let settingsTab = 'profile';
   let pageCache = {};
   let busy = false;
+  let selectedMockTest = null;
+  let schoolRole = 'student';
+  local.reminders = local.reminders || [];
+  local.mockTests = local.mockTests || [];
+  local.guardianLinks = local.guardianLinks || [];
 
   function applyTheme(){document.documentElement.dataset.theme=prefs.theme||'dark';}
   function persistPrefs(){localStorage.setItem(PREF_KEY,JSON.stringify(prefs));applyTheme();}
@@ -197,6 +206,8 @@
     $$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.page)));
     $('#auth-switch').addEventListener('click',()=>setAuthMode(!authIsSignup));
     $('#auth-form').addEventListener('submit',handleAuthSubmit);
+    $('#google-signin')?.addEventListener('click',handleGoogleSignIn);
+    startReminderMonitor();
     $('#demo-enter').addEventListener('click',()=>{isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};localStorage.setItem('lodha_inspiro_demo','1');showShell();toast('Demo workspace ready. Your changes stay in this browser.');});
     $('#mobile-menu').addEventListener('click',toggleMobileSidebar);$('#mobile-scrim').addEventListener('click',closeMobileSidebar);
     $('#sidebar-collapse').addEventListener('click',()=>$('#sidebar').classList.toggle('collapsed'));
@@ -262,10 +273,166 @@
     $('#search-results').innerHTML=[...items.map(x=>`<div class="search-result" data-action="search-page" data-page="${x[0]}"><span class="item-icon">${icon(x[2])}</span><span>${esc(x[1])}</span></div>`),...notebookMatches.map(x=>`<div class="search-result" data-action="${x.action}" data-id="${esc(x.id)}"><span class="item-icon">${icon(x.icon)}</span><span>${esc(x.title)} <small class="muted">· ${x.sub}</small></span></div>`),...fileMatches.map(x=>`<div class="search-result" data-action="${x.action}" data-id="${esc(x.id)}"><span class="item-icon">${icon(x.icon)}</span><span>${esc(x.title)} <small class="muted">· ${x.sub}</small></span></div>`)].join('')||'<div class="empty-state"><p>No results found.</p></div>';
   }
 
+
+  async function handleGoogleSignIn(){
+    if(!supa){toast('Google sign-in needs the connected Supabase project.','error');return;}
+    try{const {error}=await supa.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});if(error)throw error;}
+    catch(error){toast(error.message||'Google sign-in could not start.','error');}
+  }
+  async function fetchReminders(){
+    if(!isLive())return local.reminders||[];
+    const {data,error}=await supa.from('student_reminders').select('*').eq('owner_id',userId()).order('due_at',{ascending:true});if(error)throw error;return data||[];
+  }
+  async function createReminder(title,note,dueAt){
+    if(!title.trim()||!dueAt)throw new Error('Add a title and due date.');
+    const row={title:title.trim(),note:note.trim(),due_at:new Date(dueAt).toISOString(),completed:false,notification_sent:false};
+    if(isLive()){const {error}=await supa.from('student_reminders').insert({...row,owner_id:userId()});if(error)throw error;}
+    else{local.reminders.unshift({...row,id:uid(),owner_id:userId(),created_at:nowIso()});saveLocal();}
+    await renderPage();toast('Reminder saved.');
+  }
+  async function updateReminder(id,patch){
+    if(isLive()){const {error}=await supa.from('student_reminders').update(patch).eq('id',id).eq('owner_id',userId());if(error)throw error;}
+    else{const item=local.reminders.find(x=>x.id===id);if(item)Object.assign(item,patch);saveLocal();}
+    await renderPage();
+  }
+  async function renderPlanner(root){
+    let rows=[],problem='';try{rows=await fetchReminders();}catch(error){problem=error.message;}
+    const pending=rows.filter(x=>!x.completed),done=rows.filter(x=>x.completed);
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Planner & reminders','Keep track of homework, revision sessions and important school dates.','<button class="button button-secondary" data-action="enable-notifications">'+icon('bell')+' Enable notifications</button>')+
+      (problem?'<div class="key-warning">'+esc(problem)+'. Apply the v3 features SQL migration to enable cloud reminders.</div>':'')+
+      '<section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">New reminder</div><div class="panel-subtitle">Notifications work while this website is open and permission is granted.</div></div></div><form data-form="create-reminder" class="form-stack feature-form"><div class="form-row"><div class="form-field"><label for="reminder-title">What do you need to do?</label><input id="reminder-title" class="text-input" maxlength="120" placeholder="e.g. Revise Biology chapter 4" required></div><div class="form-field"><label for="reminder-due">Date and time</label><input id="reminder-due" class="text-input" type="datetime-local" required></div></div><div class="form-field"><label for="reminder-note">Notes (optional)</label><input id="reminder-note" class="text-input" maxlength="300" placeholder="Bring your textbook and notes"></div><button class="button button-primary" type="submit">'+icon('plus')+' Add reminder</button></form></section>'+
+      '<div class="grid grid-2 feature-columns"><section class="panel"><div class="panel-header"><div><div class="panel-title">Upcoming</div><div class="panel-subtitle">'+pending.length+' remaining</div></div></div><div class="feature-list">'+(pending.map(r=>'<article class="feature-list-row"><span class="feature-list-icon">'+icon('calendar')+'</span><div class="feature-list-copy"><strong>'+esc(r.title)+'</strong><small>'+esc(r.note||'')+'</small><time>'+esc(fmtTime(r.due_at))+'</time></div><button class="icon-action" title="Mark completed" aria-label="Mark completed" data-action="reminder-done" data-id="'+esc(r.id)+'">'+icon('check')+'</button><button class="icon-action danger-action" title="Delete reminder" aria-label="Delete reminder" data-action="reminder-delete" data-id="'+esc(r.id)+'">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><h3>No upcoming reminders</h3><p>Add a task above to keep your study schedule organised.</p></div>')+'</div></section><section class="panel"><div class="panel-header"><div><div class="panel-title">Completed</div><div class="panel-subtitle">'+done.length+' finished</div></div></div><div class="feature-list">'+(done.map(r=>'<article class="feature-list-row is-complete"><span class="feature-list-icon">'+icon('check-circle')+'</span><div class="feature-list-copy"><strong>'+esc(r.title)+'</strong><small>'+esc(fmtTime(r.due_at))+'</small></div><button class="icon-action danger-action" title="Delete reminder" aria-label="Delete reminder" data-action="reminder-delete" data-id="'+esc(r.id)+'">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><p>Completed reminders will appear here.</p></div>')+'</div></section></div></div>';
+  }
+  async function checkDueReminders(){
+    if(!session||!('Notification' in window)||Notification.permission!=='granted')return;
+    try{const rows=await fetchReminders(),now=Date.now();for(const item of rows){if(item.completed||item.notification_sent||!item.due_at||new Date(item.due_at).getTime()>now)continue;new Notification('Study reminder',{body:item.title,tag:'study-'+item.id});if(isLive())await supa.from('student_reminders').update({notification_sent:true}).eq('id',item.id);else{const localItem=local.reminders.find(x=>x.id===item.id);if(localItem)localItem.notification_sent=true;saveLocal();}}}
+    catch(error){console.debug('Reminder check:',error.message);}
+  }
+  function startReminderMonitor(){if(window.__inspiroReminderTimer)return;window.__inspiroReminderTimer=window.setInterval(checkDueReminders,30000);}
+  async function loadMockTests(){
+    if(!isLive())return local.mockTests||[];
+    const {data,error}=await supa.from('ai_mock_tests').select('*').eq('owner_id',userId()).order('created_at',{ascending:false});if(error)throw error;return data||[];
+  }
+  function parseAiJson(text){
+    const clean=String(text||'').replace(new RegExp(String.fromCharCode(96,96,96)+'(?:json)?','gi'),'').trim();
+    const start=clean.indexOf('{'),end=clean.lastIndexOf('}');if(start<0||end<start)throw new Error('The AI response was not valid JSON. Please generate the test again.');return JSON.parse(clean.slice(start,end+1));
+  }
+  async function generateMockTest(form){
+    const subject=$('#mock-subject')?.value.trim(),topic=$('#mock-topic')?.value.trim(),frequency=$('#mock-frequency')?.value||'daily',difficulty=$('#mock-difficulty')?.value||'mixed';
+    if(!subject||!topic)throw new Error('Enter a subject and topic.');if(!prefs.groqKey)throw new Error('Add your Groq API key in Settings → AI assistant to generate mock tests.');
+    const count=frequency==='monthly'?30:frequency==='weekly'?15:5,button=$('button[type="submit"]',form);if(button){button.disabled=true;button.textContent='Generating questions…';}
+    try{
+      const prompt='Create exactly '+count+' age-appropriate multiple-choice practice questions for a school student. Subject: '+subject+'. Topic: '+topic+'. Difficulty: '+difficulty+'. Frequency plan: '+frequency+'. Return only valid JSON with this schema: {"title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answerIndex":0,"explanation":"..."}]}. answerIndex must be an integer 0 to 3. Make the questions unambiguous, educational and varied. Do not include markdown.';
+      const raw=await callGroq([{role:'system',content:'You are a careful school assessment writer. Produce original, age-appropriate educational multiple-choice questions and a valid JSON object only.'},{role:'user',content:prompt}],{temperature:.45,maxTokens:Math.min(7000,count*190)});
+      const parsed=parseAiJson(raw);if(!Array.isArray(parsed.questions)||parsed.questions.length<count)throw new Error('The AI returned too few questions. Please try again.');
+      const questions=parsed.questions.slice(0,count).map((q,i)=>{if(!q.question||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(Number(q.answerIndex))||Number(q.answerIndex)<0||Number(q.answerIndex)>3)throw new Error('The AI returned an invalid question at number '+(i+1)+'.');return {question:String(q.question),options:q.options.map(String),answerIndex:Number(q.answerIndex),explanation:String(q.explanation||'')};});
+      const row={title:String(parsed.title||subject+' · '+topic),subject,topic,frequency,difficulty,questions,answers:{},score:null,completed_at:null};
+      if(isLive()){const {data,error}=await supa.from('ai_mock_tests').insert({...row,owner_id:userId()}).select().single();if(error)throw error;selectedMockTest=data;}
+      else{row.id=uid();row.owner_id=userId();row.created_at=nowIso();local.mockTests.unshift(row);saveLocal();selectedMockTest=row;}
+      await renderPage();toast('Your '+frequency+' mock test is ready.');
+    }finally{if(button){button.disabled=false;button.innerHTML=icon('sparkles')+' Generate AI test';}}
+  }
+  async function openMockTest(id){const tests=await loadMockTests();selectedMockTest=tests.find(x=>x.id===id)||null;if(!selectedMockTest)throw new Error('Mock test not found.');await renderPage();}
+  async function submitMockTest(form){
+    if(!selectedMockTest)throw new Error('Open a mock test first.');
+    const questions=selectedMockTest.questions||[],data=new FormData(form),answers={};let score=0;
+    questions.forEach((q,i)=>{const value=data.get('question_'+i);if(value===null)throw new Error('Answer question '+(i+1)+' before submitting.');answers[i]=Number(value);if(Number(value)===Number(q.answerIndex))score++;});
+    if(isLive()){const {error}=await supa.from('ai_mock_tests').update({answers,score,completed_at:nowIso()}).eq('id',selectedMockTest.id).eq('owner_id',userId());if(error)throw error;}
+    else{selectedMockTest.answers=answers;selectedMockTest.score=score;selectedMockTest.completed_at=nowIso();saveLocal();}
+    selectedMockTest.answers=answers;selectedMockTest.score=score;selectedMockTest.completed_at=nowIso();await renderPage();toast('Test submitted: '+score+' / '+questions.length+'.');
+  }
+  async function renderMockTests(root){
+    let rows=[],problem='';try{rows=await loadMockTests();}catch(error){problem=error.message;}
+    if(selectedMockTest){
+      const q=selectedMockTest.questions||[],finished=!!selectedMockTest.completed_at||selectedMockTest.score!==null;
+      root.innerHTML='<div class="page-wrap"><div class="page-heading"><div><button class="back-button" data-action="back-mock-tests">'+icon('arrow-left')+' All tests</button><h1>'+esc(selectedMockTest.title)+'</h1><p>'+esc(selectedMockTest.subject)+' · '+esc(selectedMockTest.topic)+' · '+esc(selectedMockTest.difficulty)+'</p></div></div>'+
+        (finished?'<section class="panel result-panel"><div class="result-score">'+esc(String(selectedMockTest.score))+' / '+q.length+'</div><h3>'+Math.round((Number(selectedMockTest.score||0)/Math.max(1,q.length))*100)+'% score</h3><p>Your test has been submitted. Review the correct answers below.</p></section>':'')+
+        '<form data-form="submit-mock-test" class="mock-question-list">'+q.map((item,i)=>'<section class="panel mock-question"><div class="question-number">QUESTION '+(i+1)+' / '+q.length+'</div><h3>'+esc(item.question)+'</h3><div class="mock-options">'+item.options.map((option,j)=>'<label class="mock-option '+(finished&&j===Number(item.answerIndex)?'correct-option':'')+'"><input type="radio" name="question_'+i+'" value="'+j+'" '+(finished?'disabled':'')+' '+(selectedMockTest.answers&&Number(selectedMockTest.answers[i])===j?'checked':'')+' required><span>'+esc(option)+'</span></label>').join('')+'</div>'+(finished?'<div class="answer-explanation"><strong>Answer: '+esc(item.options[Number(item.answerIndex)])+'</strong><p>'+esc(item.explanation||'')+'</p></div>':'')+'</section>').join('')+
+        (finished?'<button type="button" class="button button-secondary" data-action="back-mock-tests">Back to tests</button>':'<button class="button button-primary" type="submit">Submit answers</button>')+'</form></div>';return;
+    }
+    root.innerHTML='<div class="page-wrap">'+pageHeading('AI mock tests','Generate daily, weekly or monthly practice tests with original questions from your study topics.')+
+      (problem?'<div class="key-warning">'+esc(problem)+'. Apply the v3 features SQL migration for cloud test history.</div>':'')+
+      '<section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create a practice test</div><div class="panel-subtitle">Questions are generated by your configured Groq AI model.</div></div><span class="badge info">AI POWERED</span></div><form data-form="generate-mock-test" class="form-stack feature-form"><div class="form-row"><div class="form-field"><label for="mock-subject">Subject</label><input class="text-input" id="mock-subject" maxlength="80" placeholder="e.g. Biology" required></div><div class="form-field"><label for="mock-topic">Topic or chapter</label><input class="text-input" id="mock-topic" maxlength="140" placeholder="e.g. The digestive system" required></div></div><div class="form-row"><div class="form-field"><label for="mock-frequency">Test schedule</label><select class="select-input" id="mock-frequency"><option value="daily">Daily · 5 questions</option><option value="weekly">Weekly · 15 questions</option><option value="monthly">Monthly · 30 questions</option></select></div><div class="form-field"><label for="mock-difficulty">Difficulty</label><select class="select-input" id="mock-difficulty"><option value="mixed">Mixed</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="challenging">Challenging</option></select></div></div><button class="button button-primary" type="submit">'+icon('sparkles')+' Generate AI test</button></form></section>'+
+      '<section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Your test history</div><div class="panel-subtitle">'+rows.length+' generated tests</div></div></div><div class="feature-list">'+(rows.map(t=>'<button class="feature-list-row feature-list-button" data-action="open-mock-test" data-id="'+esc(t.id)+'"><span class="feature-list-icon">'+icon('graduation-cap')+'</span><span class="feature-list-copy"><strong>'+esc(t.title)+'</strong><small>'+esc(t.subject)+' · '+esc(t.frequency)+' · '+(t.completed_at?'Completed':'Not attempted')+'</small></span><span class="badge">'+(t.score===null||t.score===undefined?'OPEN':esc(String(t.score))+' / '+(t.questions||[]).length)+'</span>'+icon('arrow-up-right')+'</button>').join('')||'<div class="empty-state"><h3>No tests yet</h3><p>Generate your first AI practice test above.</p></div>')+'</div></section></div>';
+  }
+  async function renderFamily(root){
+    let children=[],problem='';if(isLive()){try{const {data,error}=await supa.rpc('get_guardian_overview');if(error)throw error;children=Array.isArray(data)?data:(data?[data]:[]);}catch(error){problem=error.message;}}
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Parent overview','A privacy-conscious progress summary shared by a student with a linked parent or guardian.')+
+      (problem?'<div class="key-warning">Parent overview needs the v3 SQL migration and a linked parent account. '+esc(problem)+'</div>':'')+
+      '<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Link a parent or guardian</div><div class="panel-subtitle">Generate a one-time code and share it privately with your parent.</div></div></div><p class="muted small">The linked guardian sees learning totals and mock-test scores, not private chats or notebook contents.</p><button class="button button-primary" data-action="create-parent-invite">'+icon('plus')+' Generate invite code</button></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Connect to a student</div><div class="panel-subtitle">A parent can enter the code shared by the student.</div></div></div><form data-form="accept-parent-invite" class="form-stack"><div class="form-field"><label for="parent-invite-code">One-time invite code</label><input class="text-input" id="parent-invite-code" maxlength="80" placeholder="Paste the code here" required></div><button class="button button-secondary" type="submit">Connect account</button></form></section></div>'+
+      '<section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Linked students</div><div class="panel-subtitle">'+children.length+' connected account'+(children.length===1?'':'s')+'</div></div></div><div class="grid grid-2 feature-columns">'+(children.map(c=>'<article class="panel family-student-card"><div class="panel-title">'+esc(c.display_name||'Student')+'</div><div class="family-metrics"><div><strong>'+Number(c.notebook_count||0)+'</strong><span>Notebooks</span></div><div><strong>'+Number(c.file_count||0)+'</strong><span>Files</span></div><div><strong>'+Number(c.test_count||0)+'</strong><span>Tests</span></div><div><strong>'+(c.average_score===null?'—':Math.round(Number(c.average_score))+'%')+'</strong><span>Average score</span></div></div><p class="tiny muted">Summary only. Private messages and personal notebook content are not shared.</p></article>').join('')||'<div class="empty-state"><h3>No linked students yet</h3><p>After a student shares an invite code and you connect, their summary will appear here.</p></div>')+'</div></section></div>';
+  }
+  async function createParentInvite(){
+    if(!isLive())throw new Error('Parent linking needs a signed-in Supabase account and the v3 SQL migration.');
+    const {data,error}=await supa.rpc('create_parent_invite');if(error)throw error;const code=String(data||'');
+    modal('Parent invite code','<div class="form-stack"><p>Share this one-time code privately with your parent or guardian. It expires in 48 hours.</p><div class="invite-code">'+esc(code)+'</div><button class="button button-primary" data-action="copy-text" data-value="'+esc(code)+'">'+icon('copy')+' Copy code</button></div>',{footer:'<button class="button button-secondary" data-action="close-modal">Done</button>'});
+  }
+  async function getSchoolRole(){
+    if(!isLive())return 'student';const {data,error}=await supa.from('school_user_roles').select('role').eq('user_id',userId()).maybeSingle();if(error)throw error;return data?.role||'student';
+  }
+  async function renderAdmin(root){
+    let role='student',staff=[],announcements=[],problem='';if(isLive()){try{role=await getSchoolRole();schoolRole=role;const [s,a]=await Promise.all([supa.from('school_staff_directory').select('user_id,display_name,role_title,subjects').order('display_name'),supa.from('school_announcements').select('*').order('created_at',{ascending:false})]);if(s.error)throw s.error;if(a.error)throw a.error;staff=s.data||[];announcements=a.data||[];}catch(error){problem=error.message;}}
+    const canStaff=['admin','teacher','staff'].includes(role),isAdmin=role==='admin';
+    root.innerHTML='<div class="page-wrap">'+pageHeading('School administration','School staff directory, role-based access and school-wide notices.')+
+      (problem?'<div class="key-warning">School administration needs the v3 features SQL migration. '+esc(problem)+'</div>':'')+
+      '<section class="panel admin-role-card"><span class="badge '+(canStaff?'success':'')+'">'+esc(role.toUpperCase())+'</span><div><strong>'+(canStaff?'Staff access enabled':'Student access')+'</strong><p>'+(canStaff?'Your account can access the staff tools allowed by its assigned role.':'Staff and administrator access is assigned by a school administrator. Students cannot grant themselves staff permissions.')+'</p></div></section>'+
+      (canStaff?'<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Publish school notice</div><div class="panel-subtitle">Visible to signed-in school accounts.</div></div></div><form data-form="create-school-announcement" class="form-stack"><div class="form-field"><label for="school-notice-title">Title</label><input id="school-notice-title" class="text-input" maxlength="120" required></div><div class="form-field"><label for="school-notice-body">Message</label><textarea id="school-notice-body" class="textarea-input" rows="4" maxlength="3000" required></textarea></div><button class="button button-primary" type="submit">Publish notice</button></form></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Staff directory</div><div class="panel-subtitle">'+staff.length+' listed staff member'+(staff.length===1?'':'s')+'</div></div></div><div class="feature-list">'+(staff.map(s=>'<div class="feature-list-row"><span class="feature-list-icon">'+icon('user')+'</span><span class="feature-list-copy"><strong>'+esc(s.display_name)+'</strong><small>'+esc(s.role_title||'School staff')+' · '+esc((s.subjects||[]).join(', '))+'</small></span></div>').join('')||'<p class="muted small">No staff profiles listed yet.</p>')+'</div></section></div><section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Recent school notices</div></div></div><div class="feature-list">'+(announcements.map(n=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(n.title)+'</strong><small>'+esc(n.body)+'</small><time>'+esc(fmtDate(n.created_at))+'</time></span></div>').join('')||'<p class="muted small">No school notices have been published.</p>')+'</div></section>':'<section class="panel feature-form-panel"><h3>Request staff access</h3><p class="muted">Ask your school administrator to add your account to the staff directory and assign a teacher or staff role. The role is enforced by database policies, not by this page.</p></section>')+
+      (isAdmin?'<section class="panel feature-form-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Add a staff member</div><div class="panel-subtitle">The person must already have registered with this workspace.</div></div></div><form data-form="add-school-staff" class="form-stack"><div class="form-row"><div class="form-field"><label for="staff-email">Registered account email</label><input id="staff-email" class="text-input" type="email" required></div><div class="form-field"><label for="staff-title">Role title</label><input id="staff-title" class="text-input" placeholder="e.g. Science teacher" required></div></div><div class="form-field"><label for="staff-subjects">Subjects (comma separated)</label><input id="staff-subjects" class="text-input" placeholder="Biology, Chemistry"></div><button class="button button-primary" type="submit">Add staff member</button></form></section>':'')+'</div>';
+  }
+  let callPeer=null,callChannel=null,callLocalStream=null,callRoom=null,callInitiator=false,callOfferSent=false,callPendingCandidates=[];
+  async function sendCallSignal(payload){if(!callChannel)return;const {error}=await callChannel.send({type:'broadcast',event:'signal',payload:Object.assign({sender:userId()},payload)});if(error)throw error;}
+  async function handleCallSignal(payload){
+    if(!payload||payload.sender===userId()||!callPeer)return;
+    if(payload.type==='ready'&&callInitiator&&!callOfferSent){callOfferSent=true;const offer=await callPeer.createOffer();await callPeer.setLocalDescription(offer);await sendCallSignal({type:'offer',sdp:offer});}
+    else if(payload.type==='offer'){await callPeer.setRemoteDescription(new RTCSessionDescription(payload.sdp));for(const candidate of callPendingCandidates.splice(0))await callPeer.addIceCandidate(new RTCIceCandidate(candidate));const answer=await callPeer.createAnswer();await callPeer.setLocalDescription(answer);await sendCallSignal({type:'answer',sdp:answer});}
+    else if(payload.type==='answer'){await callPeer.setRemoteDescription(new RTCSessionDescription(payload.sdp));for(const candidate of callPendingCandidates.splice(0))await callPeer.addIceCandidate(new RTCIceCandidate(candidate));}
+    else if(payload.type==='candidate'){if(callPeer.remoteDescription)await callPeer.addIceCandidate(new RTCIceCandidate(payload.candidate));else callPendingCandidates.push(payload.candidate);}
+    else if(payload.type==='hangup'){await stopCall(false);toast('The other participant ended the call.');}
+  }
+  async function beginPeerCall(roomId,code,initiator){
+    if(!isLive())throw new Error('Calling requires a signed-in Supabase account. Demo mode cannot establish calls.');
+    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw new Error('This browser does not support WebRTC calling. Open the website over HTTPS in a current browser.');
+    callRoom={id:roomId,code};callInitiator=initiator;callOfferSent=false;callPendingCandidates=[];
+    try{callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});}
+    catch(videoError){try{callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});toast('Camera unavailable. Continuing with audio only.');}catch(audioError){throw new Error('Microphone or camera permission was not granted: '+audioError.message);}}
+    const localVideo=document.getElementById('call-local-video');if(localVideo){localVideo.srcObject=callLocalStream;localVideo.muted=true;}
+    callPeer=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});callLocalStream.getTracks().forEach(track=>callPeer.addTrack(track,callLocalStream));
+    callPeer.ontrack=event=>{const remote=document.getElementById('call-remote-video');if(remote)remote.srcObject=event.streams[0];};
+    callPeer.onicecandidate=event=>{if(event.candidate)sendCallSignal({type:'candidate',candidate:event.candidate.toJSON()}).catch(error=>toast(error.message,'error'));};
+    callPeer.onconnectionstatechange=()=>{const state=callPeer?.connectionState;if(state==='connected')toast('Call connected.');if(state==='failed')toast('Connection failed. A TURN relay may be needed on this network.','error');};
+    callChannel=supa.channel('call-room:'+roomId,{config:{broadcast:{self:false}}});callChannel.on('broadcast',{event:'signal'},({payload})=>handleCallSignal(payload).catch(error=>toast('Call signalling error: '+error.message,'error')));
+    await new Promise((resolve,reject)=>{const timeout=window.setTimeout(()=>reject(new Error('Could not join the call signalling channel. Check the realtime policies in the SQL migration.')),12000);callChannel.subscribe(status=>{if(status==='SUBSCRIBED'){window.clearTimeout(timeout);resolve();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){window.clearTimeout(timeout);reject(new Error('Realtime call channel could not connect.'));}});});
+    await sendCallSignal({type:'ready'});const codeBox=document.getElementById('call-active-code');if(codeBox)codeBox.textContent=code;const linkBox=document.getElementById('call-invite-link');if(linkBox)linkBox.value=window.location.origin+window.location.pathname+'?call='+encodeURIComponent(code);document.getElementById('call-live-panel')?.classList.remove('hidden');toast(initiator?'Call room created. Share the invite link.':'Joined call room. Waiting for the host.');
+  }
+  async function createCallRoom(){
+    if(!isLive())throw new Error('Sign in with Supabase before creating a call.');
+    const {data,error}=await supa.rpc('create_call_room');if(error)throw error;const code=String(data||'');if(!code)throw new Error('The server did not return a call code.');
+    const joined=await supa.rpc('join_call_room',{p_code:code});if(joined.error)throw joined.error;await beginPeerCall(joined.data,code,true);
+  }
+  async function joinCallRoom(code){
+    if(!isLive())throw new Error('Sign in with Supabase before joining a call.');
+    const clean=String(code||'').trim().toUpperCase();if(!clean)throw new Error('Enter a call code.');
+    const {data,error}=await supa.rpc('join_call_room',{p_code:clean});if(error)throw error;await beginPeerCall(data,clean,false);
+  }
+  async function stopCall(notify=true){
+    if(notify&&callChannel){try{await sendCallSignal({type:'hangup'});}catch{}}
+    if(callChannel){try{await supa.removeChannel(callChannel);}catch{}}
+    if(callPeer){callPeer.ontrack=null;callPeer.close();}if(callLocalStream)callLocalStream.getTracks().forEach(track=>track.stop());
+    const localVideo=document.getElementById('call-local-video'),remoteVideo=document.getElementById('call-remote-video');if(localVideo)localVideo.srcObject=null;if(remoteVideo)remoteVideo.srcObject=null;
+    callPeer=null;callChannel=null;callLocalStream=null;callRoom=null;callOfferSent=false;callPendingCandidates=[];document.getElementById('call-live-panel')?.classList.add('hidden');
+  }
+  async function renderCalls(root){
+    const incoming=new URLSearchParams(window.location.search).get('call')||'';
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Audio & video calls','Start a private two-person call with a shareable room link.')+
+      '<div class="key-warning">Calls require Supabase sign-in, the v3 SQL migration, microphone/camera permission and HTTPS. This build uses peer-to-peer WebRTC with a public STUN server; some school or restricted networks may require a TURN relay.</div>'+
+      '<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create a call room</div><div class="panel-subtitle">Create a link, then share it with one participant.</div></div></div><button class="button button-primary" data-action="create-call-room">'+icon('video')+' Start new call</button></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Join a call</div><div class="panel-subtitle">Enter the room code from your invitation.</div></div></div><form data-form="join-call" class="form-stack"><div class="form-field"><label for="call-code">Call room code</label><input id="call-code" class="text-input" maxlength="24" value="'+esc(incoming)+'" placeholder="Paste call code" required></div><button class="button button-secondary" type="submit">Join call</button></form></section></div>'+
+      '<section id="call-live-panel" class="panel call-live-panel hidden"><div class="panel-header"><div><div class="panel-title">Call room <span id="call-active-code"></span></div><div class="panel-subtitle">Share this link with the person you are calling.</div></div><button class="button button-danger" data-action="end-call">'+icon('phone-off')+' End call</button></div><input id="call-invite-link" class="text-input" readonly><div class="call-video-grid"><div><video id="call-local-video" autoplay playsinline muted></video><span>You</span></div><div><video id="call-remote-video" autoplay playsinline></video><span>Other participant</span></div></div><p class="tiny muted">Your browser asks for microphone and camera access when you start or join. Calls are not recorded by this app.</p></section></div>';
+  }
+
   async function renderPage(){
     const root=$('#page-content');root.innerHTML=`<section class="page-loading">${supabaseLoader()}<span>Loading workspace</span></section>`;
     try{
-      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
+      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
     }catch(error){console.error(error);root.innerHTML=`<div class="page-wrap"><div class="page-heading"><div><h1>Something needs attention</h1><p>${esc(error.message||'The page could not load.')}</p></div><button class="button button-secondary" data-action="refresh-page">${icon('refresh')} Retry</button></div></div>`;}
   }
 
@@ -680,6 +847,15 @@
     try{
       switch(action){
         case'close-modal':closeModal();break;
+        case'google-signin':await handleGoogleSignIn();break;
+        case'enable-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const notificationPermission=await Notification.requestPermission();toast(notificationPermission==='granted'?'Study reminders can now notify you while this site is open.':'Notification permission was not granted.',notificationPermission==='granted'?'success':'error');break;
+        case'reminder-done':await updateReminder(id,{completed:true});toast('Reminder completed.');break;
+        case'reminder-delete':if(confirm('Delete this reminder?')){if(isLive()){const {error}=await supa.from('student_reminders').delete().eq('id',id).eq('owner_id',userId());if(error)throw error;}else{local.reminders=local.reminders.filter(x=>x.id!==id);saveLocal();}await renderPage();}break;
+        case'create-parent-invite':await createParentInvite();break;
+        case'open-mock-test':await openMockTest(id);break;
+        case'back-mock-tests':selectedMockTest=null;await renderPage();break;
+        case'create-call-room':await createCallRoom();break;
+        case'end-call':await stopCall(true);toast('Call ended.');break;
         case'backdrop-close':if(event.target===target)closeModal();break;
         case'create-notebook':openCreateNotebookModal();break;
         case'open-notebook':selectedNotebook=id;notebookTab='chat';closeSearch();await renderPage();break;
@@ -747,6 +923,13 @@
         case'create-folder':await createFolder($('#folder-name').value);closeModal();break;
         case'rename-file':await renameFile($('#rename-file-id').value,$('#rename-file-name').value);closeModal();break;
         case'create-chat':await createChat($('#chat-name').value,$('#chat-type').value);closeModal();break;
+        case'create-reminder':await createReminder($('#reminder-title').value,$('#reminder-note').value,$('#reminder-due').value);break;
+        case'generate-mock-test':await generateMockTest(form);break;
+        case'submit-mock-test':await submitMockTest(form);break;
+        case'join-call':await joinCallRoom($('#call-code').value);break;
+        case'accept-parent-invite':{if(!isLive())throw new Error('Parent linking requires a connected Supabase account.');const code=$('#parent-invite-code').value.trim();const {error}=await supa.rpc('accept_parent_invite',{p_code:code});if(error)throw error;toast('Parent and student accounts are now linked.');await renderPage();break;}
+        case'create-school-announcement':{if(!isLive())throw new Error('School notices require a staff account.');const {error}=await supa.from('school_announcements').insert({title:$('#school-notice-title').value.trim(),body:$('#school-notice-body').value.trim(),created_by:userId()});if(error)throw error;toast('School notice published.');await renderPage();break;}
+        case'add-school-staff':{if(!isLive()||schoolRole!=='admin')throw new Error('Only a school admin can add staff.');const email=$('#staff-email').value.trim().toLowerCase();const profile=await supa.from('school_profiles').select('user_id,display_name').eq('email',email).single();if(profile.error)throw new Error('No registered workspace account was found for that email.');const roleWrite=await supa.from('school_user_roles').upsert({user_id:profile.data.user_id,role:'teacher'});if(roleWrite.error)throw roleWrite.error;const directory=await supa.from('school_staff_directory').upsert({user_id:profile.data.user_id,display_name:profile.data.display_name,role_title:$('#staff-title').value.trim(),subjects:$('#staff-subjects').value.split(',').map(x=>x.trim()).filter(Boolean)});if(directory.error)throw directory.error;toast('Staff member added.');await renderPage();break;}
         case'settings-profile':{
           const name=$('#profile-display-name').value.trim();if(!name)throw new Error('Enter a display name.');
           if(isLive()){const {error}=await supa.auth.updateUser({data:{username:name}});if(error)throw error;const {data}=await supa.auth.getUser();session={...session,user:data.user};}
