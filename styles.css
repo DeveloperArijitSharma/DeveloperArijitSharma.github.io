@@ -558,3 +558,7 @@ html[data-theme="light"] .icon-action,html[data-theme="light"] .icon-button{
 .button-danger svg{stroke:#ff9a9a!important}
 .profile-photo-actions .button-secondary svg{stroke:#65e7ae!important}
 .feature-list-icon svg,.metric-icon svg,.item-icon svg,.nav-icon svg,.section-tab svg{stroke:currentColor!important}
+
+@media(max-width:580px){
+  .environment-tag{display:inline-flex!important;align-items:center;flex:0 0 auto;padding:3px 5px;font-size:7px;line-height:1}
+}
