@@ -533,9 +533,10 @@
     if(email===userEmail().toLowerCase())throw new Error('Choose another school account as the recipient.');
     let recipientId;
     if(isLive()){
-      const {data,error}=await supa.from('school_profiles').select('user_id,email').eq('email',email).maybeSingle();
-      if(error)throw error;if(!data)throw new Error('No registered school account was found for '+email+'.');
-      recipientId=data.user_id;
+      const {data,error}=await supa.rpc('resolve_school_mail_recipient',{p_email:email});
+      if(error)throw error;const match=Array.isArray(data)?data[0]:data;
+      if(!match)throw new Error('No registered school account was found for '+email+'.');
+      recipientId=match.user_id;
     }else recipientId='demo-'+email;
     const draftId=$('#mail-draft-id').value;
     const row={sender_id:userId(),sender_email:userEmail(),recipient_id:recipientId,recipient_email:email,subject,body,thread_id:$('#mail-thread-id').value||null,status:'sent',sent_at:nowIso()};
