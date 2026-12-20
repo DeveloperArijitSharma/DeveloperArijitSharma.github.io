@@ -1202,7 +1202,8 @@
       rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     }
     const releaseNotes=[{title:'Lodha Inspiro 3.0 is now available',body:'The workspace now includes a compact planner, updated navigation, a clearer overview and mobile layout refinements.',created_at:'2026-12-20T08:00:00.000Z'},{title:'AI study tools have a new home',body:'Inspiro AI, study generators and AI mock tests are grouped together under AI study tools.',created_at:'2026-12-20T08:05:00.000Z'},{title:'Messages and Calls are connected',body:'Use the tabs inside Messages to switch between text conversations and audio/video calls.',created_at:'2026-12-20T08:10:00.000Z'}];
-    if(!rows.length)rows=releaseNotes.map(x=>({...x,source:'release'}));
+    rows=[...releaseNotes.map(x=>({...x,source:'release'})),...rows];
+    rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
       (errorText?'<div class="key-warning" style="margin-bottom:14px">Could not load announcements: '+esc(errorText)+'. Apply the v3 feature migration for school notices.</div>':'')+
       '<div class="grid grid-2">'+rows.map(a=>'<article class="panel" style="padding:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="badge info">SCHOOL UPDATE</span><span class="tiny muted">'+fmtDate(a.created_at)+'</span></div><h3 style="font:650 14px Manrope;margin:15px 0 8px">'+esc(a.title||'Announcement')+'</h3><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">'+esc(a.body||'')+'</p></article>').join('')+'</div>'+
