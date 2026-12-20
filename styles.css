@@ -337,3 +337,9 @@ html[data-theme="light"] .icon-action,html[data-theme="light"] .icon-button{
 .family-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
 .call-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 @media(max-width:520px){.family-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ai-tool-panel{padding:14px}
+.ai-tool-output-panel{padding:16px;margin-top:14px;min-height:120px}
+.ai-tool-result{font-size:13px;line-height:1.75;white-space:normal;overflow-wrap:anywhere;color:var(--text)}
+.ai-tool-output-panel .empty-state{padding:16px}
+@media(max-width:700px){.ai-tool-panel,.ai-tool-output-panel{padding:12px}}
