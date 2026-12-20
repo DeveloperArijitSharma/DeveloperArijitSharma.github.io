@@ -333,3 +333,7 @@ html[data-theme="light"] .icon-action,html[data-theme="light"] .icon-button{
  .call-link-row .button{width:100%}
  .admin-role-card{align-items:flex-start}
 }
+
+.family-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+.call-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+@media(max-width:520px){.family-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
