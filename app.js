@@ -324,7 +324,7 @@
     const count=frequency==='monthly'?30:frequency==='weekly'?15:5,button=$('button[type="submit"]',form);if(button){button.disabled=true;button.textContent='Generating questions…';}
     try{
       const prompt='Create exactly '+count+' age-appropriate multiple-choice practice questions for a school student. Subject: '+subject+'. Topic: '+topic+'. Difficulty: '+difficulty+'. Frequency plan: '+frequency+'. Return only valid JSON with this schema: {"title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answerIndex":0,"explanation":"..."}]}. answerIndex must be an integer 0 to 3. Make the questions unambiguous, educational and varied. Do not include markdown.';
-      const raw=await callGroq([{role:'system',content:'You are a careful school assessment writer. Produce original, age-appropriate educational multiple-choice questions and a valid JSON object only.'},{role:'user',content:prompt}],{temperature:.45,maxTokens:Math.min(7000,count*190)});
+      const raw=await callAI([{role:'system',content:'You are a careful school assessment writer. Produce original, age-appropriate educational multiple-choice questions and a valid JSON object only.'},{role:'user',content:prompt}],{temperature:.45,maxTokens:Math.min(7000,count*190)});
       const parsed=parseAiJson(raw);if(!Array.isArray(parsed.questions)||parsed.questions.length<count)throw new Error('The AI returned too few questions. Please try again.');
       const questions=parsed.questions.slice(0,count).map((q,i)=>{if(!q.question||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(Number(q.answerIndex))||Number(q.answerIndex)<0||Number(q.answerIndex)>3)throw new Error('The AI returned an invalid question at number '+(i+1)+'.');return {question:String(q.question),options:q.options.map(String),answerIndex:Number(q.answerIndex),explanation:String(q.explanation||'')};});
       const row={title:String(parsed.title||subject+' · '+topic),subject,topic,frequency,difficulty,questions,answers:{},score:null,completed_at:null};
@@ -514,7 +514,7 @@
     const messages=[{role:'system',content:'You are Inspiro AI, a friendly and accurate student learning assistant. Explain clearly, use age-appropriate language, show steps for academic problems, and say when you are uncertain.'},...local.aiMessages.slice(-9).map(m=>({role:m.role,content:m.content}))];
     const holder=document.createElement('div');holder.className='chat-message';holder.id='ai-thinking';holder.innerHTML=`<div class="message-avatar">AI</div><div class="message-body"><div class="message-meta"><strong>Inspiro AI</strong><span>Thinking…</span></div><div class="message-bubble">${supabaseLoader('supabase-loader-inline')} Preparing an answer</div></div>`;$('#ai-messages').append(holder);$('#ai-messages').scrollTop=$('#ai-messages').scrollHeight;
     try{
-      const response=await callGroq(messages);const content=response||'I could not generate a response. Try rephrasing your question.';
+      const response=await callAI(messages);const content=response||'I could not generate a response. Try rephrasing your question.';
       local.aiMessages.push({role:'assistant',content,created_at:nowIso()});saveLocal();
     }catch(error){local.aiMessages.push({role:'assistant',content:`I couldn't reach Groq: ${error.message||'request failed'}. Check the key and try again.`,created_at:nowIso(),error:true});saveLocal();}
     renderAiPage($('#page-content'));
@@ -524,6 +524,41 @@
     const response=await fetch(CONFIG.groqEndpoint||'https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${prefs.groqKey}`},body:JSON.stringify({model:CONFIG.groqModel||'openai/gpt-oss-120b',messages,temperature,max_completion_tokens:maxTokens})});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data?.error?.message||`Groq returned HTTP ${response.status}`);
     let content=data?.choices?.[0]?.message?.content;if(Array.isArray(content))content=content.map(x=>x.text||'').join('\n');if(!content)throw new Error('The AI provider returned an empty answer.');return String(content);
+  }
+
+
+  async function callGemini(messages,{temperature=.3,maxTokens=1200}={}){
+    const key=prefs.geminiKey||'';
+    if(!key)throw new Error('Gemini API key is missing. Add it in Settings → AI assistant.');
+    const model=(prefs.geminiModel||'gemini-3.8-flash').trim();
+    const systemText=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');
+    const contents=messages.filter(m=>m.role!=='system').map(m=>({
+      role:m.role==='assistant'?'model':'user',
+      parts:[{text:String(m.content||'')}]
+    }));
+    const body={contents,generationConfig:{temperature,maxOutputTokens:maxTokens}};
+    if(systemText)body.systemInstruction={parts:[{text:systemText}]};
+    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify(body)
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data?.error?.message||'Gemini returned HTTP '+response.status);
+    const parts=data?.candidates?.[0]?.content?.parts||[];
+    const content=parts.map(p=>p.text||'').filter(Boolean).join('\n').trim();
+    if(!content)throw new Error(data?.promptFeedback?.blockReason?'Gemini blocked this prompt: '+data.promptFeedback.blockReason:'Gemini returned an empty answer.');
+    return content;
+  }
+  async function callAI(messages,options={}){
+    return (prefs.aiProvider||'groq')==='gemini'
+      ? callGemini(messages,options)
+      : callGroq(messages,options);
+  }
+  async function testAIProvider(){
+    const response=await callAI([{role:'user',content:'Reply with the single word READY.'}],{maxTokens:24,temperature:0});
+    if(!/READY/i.test(response))throw new Error('The AI provider responded, but the test phrase was not returned.');
+    return prefs.aiProvider||'groq';
   }
 
   async function fetchNotebooks(){
@@ -630,7 +665,7 @@
     notebookTab='chat';await renderPage();
     if(!prefs.groqKey){toast('Add a Groq API key in Settings to get a source-grounded answer.','error');return;}
     try{
-      const response=await callGroq([{role:'system',content:`You are Notebook AI. Answer only from the supplied source material. When possible mention the source title. If the answer is not supported by the sources, clearly say that the sources do not contain enough information. Do not invent facts.\n\nSOURCE MATERIAL:\n${context}`},{role:'user',content:prompt}],{temperature:.1,maxTokens:1300});
+      const response=await callAI([{role:'system',content:`You are Notebook AI. Answer only from the supplied source material. When possible mention the source title. If the answer is not supported by the sources, clearly say that the sources do not contain enough information. Do not invent facts.\n\nSOURCE MATERIAL:\n${context}`},{role:'user',content:prompt}],{temperature:.1,maxTokens:1300});
       const assistant={is_user:false,text:response,created_at:nowIso()};
       if(isLive()){const {error}=await supa.from('notebook_messages').insert({notebook_id:notebookId,...assistant});if(error)throw error;}
       else{local.notebookMessages[notebookId].push({...assistant,id:uid()});saveLocal();}
@@ -639,7 +674,7 @@
   }
   async function summarizeNotebook(id){
     try{const data=await getNotebookData(id);if(!data.sources.length){toast('Add sources before generating a summary.','error');return;}if(!prefs.groqKey){openAiKeyModal();return;}
-      const context=data.sources.map(s=>`${s.title}\n${s.text_content||''}`).join('\n\n').slice(0,18000);const summary=await callGroq([{role:'system',content:'Create a clear study summary using only the source text. Use headings and concise bullet points. Do not add outside facts.'},{role:'user',content:`Summarise these notebook sources:\n${context}`}],{maxTokens:1100,temperature:.2});
+      const context=data.sources.map(s=>`${s.title}\n${s.text_content||''}`).join('\n\n').slice(0,18000);const summary=await callAI([{role:'system',content:'Create a clear study summary using only the source text. Use headings and concise bullet points. Do not add outside facts.'},{role:'user',content:`Summarise these notebook sources:\n${context}`}],{maxTokens:1100,temperature:.2});
       const note={notebook_id:id,title:'AI source summary',content:summary};if(isLive()){const {error}=await supa.from('notebook_notes').insert(note);if(error)throw error;}else{local.notes[id]=local.notes[id]||[];local.notes[id].unshift({id:uid(),...note,created_at:nowIso(),updated_at:nowIso()});saveLocal();}notebookTab='notes';await renderPage();toast('Summary saved to Notes.');
     }catch(error){toast(error.message,'error');}
   }
@@ -820,6 +855,24 @@
       (rows.length?'<div class="tiny muted" style="margin-top:16px">Showing announcements visible to your account.</div>':emptyState('megaphone','No announcements yet','School notices will appear here when they are published.'))+'</div>';
   }
 
+
+  function renderAiProviderSettings(){
+    const provider=prefs.aiProvider||'groq';
+    const model=prefs.geminiModel||'gemini-3.8-flash';
+    return '<div class="settings-section"><h3>AI providers</h3><p>Choose Groq or Google Gemini for Inspiro AI, notebook answers, mock tests and AI study tools.</p>'+
+      '<form data-form="settings-ai" class="form-stack">'+
+      '<div class="form-field"><label for="ai-provider">Active AI provider</label><select id="ai-provider" class="select-input"><option value="groq" '+(provider==='groq'?'selected':'')+'>Groq</option><option value="gemini" '+(provider==='gemini'?'selected':'')+'>Google Gemini</option></select></div>'+
+      '<div class="form-field"><label for="groq-key">Groq API key</label><input id="groq-key" class="text-input" type="password" value="'+esc(prefs.groqKey||'')+'" placeholder="gsk_…" autocomplete="off"></div>'+
+      '<div class="form-field"><label for="gemini-key">Google Gemini API key</label><input id="gemini-key" class="text-input" type="password" value="'+esc(prefs.geminiKey||'')+'" placeholder="Gemini API key" autocomplete="off"></div>'+
+      '<div class="form-field"><label for="gemini-model">Gemini model</label><select id="gemini-model" class="select-input">'+
+      '<option value="gemini-3.8-flash" '+(model==='gemini-3.8-flash'?'selected':'')+'>Gemini 3.8 Flash</option>'+
+      '<option value="gemini-3.5-flash-lite" '+(model==='gemini-3.5-flash-lite'?'selected':'')+'>Gemini 3.5 Flash-Lite</option>'+
+      '<option value="gemini-4-neon" '+(model==='gemini-4-neon'?'selected':'')+'>Gemini 4 Neon</option>'+
+      '<option value="gemini-4-carbon" '+(model==='gemini-4-carbon'?'selected':'')+'>Gemini 4 Carbon</option></select><span class="hint">Model availability depends on your Google AI Studio project and API access.</span></div>'+
+      '<div class="key-warning">Keys saved here are stored in this browser profile and sent from the browser to the selected provider. Do not use personal keys on shared devices. A public school deployment should move provider keys behind a secured server-side function.</div>'+
+      '<div class="form-row"><button class="button button-primary" type="submit">Save AI settings</button><button class="button button-secondary" type="button" data-action="test-ai-provider">'+icon('activity')+' Test selected provider</button></div></form></div>';
+  }
+
   function renderSettings(root){
     const sections=[['profile','Profile'],['ai','AI assistant'],['appearance','Appearance']];
     let panel='';
@@ -827,7 +880,7 @@
       <div class="profile-edit-hero"><div class="profile-photo-preview" id="profile-photo-preview">${prefs.profilePhotoDataUrl?`<img src="${esc(prefs.profilePhotoDataUrl)}" alt="Your profile picture">`:esc(initials(userName()))}</div><div class="profile-photo-copy"><strong>Profile picture</strong><span>Choose a photo from your device. It is resized and saved on this browser.</span><div class="profile-photo-actions"><button class="button button-secondary button-small" type="button" data-action="pick-profile-photo">${icon('image')} Choose photo</button>${prefs.profilePhotoDataUrl?`<button class="button button-danger button-small" type="button" data-action="remove-profile-photo">Remove</button>`:''}</div></div></div>
       <input id="profile-photo-input" class="visually-hidden-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
       <form data-form="settings-profile" class="form-stack profile-name-form"><div class="form-field"><label for="profile-display-name">Display name</label><input id="profile-display-name" class="text-input" value="${esc(userName())}" maxlength="60" required></div><div class="form-field"><label>Email address</label><input class="text-input" value="${esc(userEmail())}" disabled></div><div><button class="button button-primary" type="submit">Save profile</button></div></form><div class="divider"></div><button class="button button-danger button-small" data-action="sign-out">${icon('log-out')} Sign out</button></div>`;
-    if(settingsTab==='ai')panel=`<div class="settings-section"><h3>Inspiro AI</h3><p>Add your Groq key to power AI explanations, notebook answers and study help.</p><form data-form="settings-ai" class="form-stack"><div class="form-field"><label for="groq-key">Groq API key</label><input id="groq-key" class="text-input" type="password" value="${esc(prefs.groqKey||GROQ_EXAMPLE_KEY)}" placeholder="gsk_REPLACE_WITH_YOUR_GROQ_API_KEY" autocomplete="off"><span class="hint">The prefilled value is only an example. Replace it with your own key before saving. Avoid using your personal key on shared devices.</span></div><div class="form-row"><div class="form-field"><label>AI model</label><input class="text-input" value="${esc(CONFIG.groqModel||'openai/gpt-oss-120b')}" disabled></div><div class="form-field"><label>Provider</label><input class="text-input" value="Groq" disabled></div></div><div class="key-warning">Your personal API key stays in this browser profile. Anyone using this browser profile could inspect it, so keep the device private.</div><div><button class="button button-primary" type="submit">Save AI settings</button><button class="button button-secondary button-small" style="margin-left:7px" type="button" data-action="test-groq">Test connection</button></div></form></div>`;
+    if(settingsTab==='ai')panel=renderAiProviderSettings();
     if(settingsTab==='appearance')panel=`<div class="settings-section"><h3>Appearance</h3><p>Choose how your workspace looks on this device.</p><div class="toggle-row"><div class="toggle-copy"><strong>Dark appearance</strong><span>Use the deep, Supabase-inspired dark workspace.</span></div><button class="switch ${(prefs.theme||'dark')==='dark'?'on':''}" data-action="toggle-theme" aria-label="Toggle dark appearance"></button></div><div class="toggle-row"><div class="toggle-copy"><strong>Liquid cursor glow</strong><span>A soft colour blur follows your pointer across the workspace.</span></div><button class="switch ${prefs.liquidCursor===false?'':'on'}" data-action="toggle-liquid-cursor" aria-label="Toggle liquid cursor glow"></button></div><div class="toggle-row"><div class="toggle-copy"><strong>Remember this browser</strong><span>Your theme, profile picture and demo work stay on this device.</span></div><span class="badge success">ENABLED</span></div><div class="divider"></div><button class="button button-danger button-small" data-action="clear-local-data">${icon('trash')} Clear local demo data</button></div>`;
     root.innerHTML=`<div class="page-wrap">${pageHeading('Settings','Personalize your student profile, AI assistant and workspace appearance.')}
       <div class="settings-grid"><nav class="panel settings-nav">${sections.map(([id,label])=>`<button class="${settingsTab===id?'active':''}" data-action="settings-tab" data-tab="${id}">${esc(label)}</button>`).join('')}</nav><section class="panel">${panel}</section></div></div>`;
@@ -921,7 +974,7 @@
         case'remove-profile-photo':delete prefs.profilePhotoDataUrl;persistPrefs();updateUserChrome();await renderPage();toast('Profile picture removed.');break;
         case'toggle-liquid-cursor':prefs.liquidCursor=prefs.liquidCursor===false?true:false;persistPrefs();document.body.classList.toggle('liquid-cursor-off',prefs.liquidCursor===false);await renderPage();toast(prefs.liquidCursor===false?'Liquid cursor glow turned off.':'Liquid cursor glow turned on.');break;
         case'toggle-theme':prefs.theme=(prefs.theme||'dark')==='dark'?'light':'dark';persistPrefs();await renderPage();break;
-        case'test-groq':{if(!prefs.groqKey){toast('Add your Groq API key first.','error');break;}target.disabled=true;target.textContent='Testing…';try{await callGroq([{role:'user',content:'Reply with the single word READY.'}],{maxTokens:16});toast('Groq connection looks good.');}catch(error){toast(error.message,'error');}finally{target.disabled=false;target.textContent='Test connection';}break;}
+        case'test-ai-provider':{target.disabled=true;target.textContent='Testing…';try{const provider=await testAIProvider();toast((provider==='gemini'?'Gemini':'Groq')+' connection looks good.');}catch(error){toast(error.message,'error');}finally{target.disabled=false;target.innerHTML=icon('activity')+' Test selected provider';}break;}
         case'sign-out':await signOut();break;
         case'clear-local-data':if(confirm('Clear all browser-only demo notebooks, files, chats and preferences? This does not delete anything from Supabase.')){localStorage.removeItem(STORE_KEY);local=seedData();saveLocal();selectedNotebook=null;selectedChat=null;toast('Local demo data reset.');await renderPage();}break;
         case'classwork-demo':toast('Demo assignments are available when you enter the demo workspace.');break;
@@ -958,7 +1011,7 @@
           else{prefs.displayName=name;persistPrefs();session.user.user_metadata.username=name;}
           updateUserChrome();toast('Profile updated.');break;
         }
-        case'settings-ai':{const nextKey=$('#groq-key').value.trim();prefs.groqKey=nextKey===GROQ_EXAMPLE_KEY?'':nextKey;persistPrefs();if(nextKey===GROQ_EXAMPLE_KEY){toast('Replace the sample with your own Groq API key before saving.','error');}else{toast(prefs.groqKey?'Groq key saved in this browser.':'Groq key removed.');}await renderPage();break;}
+        case'settings-ai':{prefs.groqKey=$('#groq-key').value.trim();prefs.geminiKey=$('#gemini-key').value.trim();prefs.aiProvider=$('#ai-provider').value;prefs.geminiModel=$('#gemini-model').value;persistPrefs();toast('AI provider settings saved in this browser.');await renderPage();break;}
         case'modal-ai':{const nextKey=$('#modal-groq-key').value.trim();prefs.groqKey=nextKey===GROQ_EXAMPLE_KEY?'':nextKey;persistPrefs();closeModal();toast(prefs.groqKey?'AI key saved.':'AI key removed.');await renderPage();break;}
         case'settings-connection':{
           const url=$('#supabase-url').value.trim().replace(/\/$/,''),key=$('#supabase-key').value.trim();if(!/^https:\/\//.test(url)||!key)throw new Error('Enter a valid HTTPS project URL and publishable key.');prefs.supabaseUrl=url;prefs.supabaseKey=key;persistPrefs();toast('Connection details saved. Reinitialising Supabase…');await sleep(350);location.reload();break;
