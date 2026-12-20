@@ -95,9 +95,11 @@ Browser notifications are delivered while the site is open and notification perm
 
 The GitHub Pages app includes AI study tools, provider selection for Groq or Google Gemini, image and scanned-PDF OCR, .dmg file storage/download, school staff roles, parent progress, AI mock tests, calls, reminders, alarms and in-app School Mail.
 
-Apply migrations in this order after the existing base setup:
+Apply migrations in this order after the existing base setup and the original notebook, classroom, file-storage and messaging migrations:
 1. database/lodha-inspiro-v3-features.sql
 2. database/lodha-inspiro-v3.1-mail-alarms.sql
+3. database/lodha-inspiro-v3.2-security-hardening.sql
+4. database/lodha-inspiro-v3.3-private-helpers.sql
 
 The role model is stored in school_user_roles, not editable Auth user metadata. The first administrator must be assigned by a trusted project owner using the one-time SQL statement at the end of the v3 migration. The admin then assigns school roles to registered school accounts.
 
@@ -111,3 +113,6 @@ Audio/video calling requires HTTPS, microphone/camera access, Realtime authoriza
 ## Dashboard widgets
 
 Overview includes configurable quick-view widgets for upcoming reminders, AI mock-test progress, alarms, unread School Mail, Parent overview and AI study tools. Widget visibility is stored in the current browser profile.
+
+
+The v3.2 and v3.3 migrations restrict privileged RPC execution, move internal authorization helpers into a non-exposed schema, remove editable user-metadata role checks, and consolidate overlapping classroom policies. The existing email-existence helper is no longer callable anonymously.
