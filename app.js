@@ -655,13 +655,80 @@
     if(!isLive())return localCount;
     try{const {count,error}=await supa.from(table).select('*',{count:'exact',head:true});if(error)throw error;return count??0;}catch{return null;}
   }
+
+  const DASHBOARD_WIDGETS=[
+    {key:'reminders',label:'Reminders',description:'Upcoming study tasks'},
+    {key:'tests',label:'AI mock tests',description:'Your practice-test progress'},
+    {key:'alarms',label:'Alarms',description:'Your repeating alarms'},
+    {key:'mail',label:'School Mail',description:'Unread inbox messages'},
+    {key:'family',label:'Parent overview',description:'Share learning progress'},
+    {key:'ai',label:'AI study tools',description:'Open your study companion'}
+  ];
+  function openDashboardWidgetsModal(){
+    const selected=Array.isArray(prefs.dashboardWidgets)?prefs.dashboardWidgets:DASHBOARD_WIDGETS.map(w=>w.key);
+    modal('Personalize dashboard widgets',
+      '<form data-form="dashboard-widgets" id="dashboard-widgets-form" class="form-stack">'+
+      DASHBOARD_WIDGETS.map(w=>'<label class="widget-preference"><input type="checkbox" name="dashboard-widget" value="'+w.key+'" '+(selected.includes(w.key)?'checked':'')+'><span><strong>'+esc(w.label)+'</strong><small>'+esc(w.description)+'</small></span></label>').join('')+
+      '<p class="tiny muted">Choose which quick-view cards appear on your Overview. Your choices are saved in this browser.</p></form>',
+      {footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="dashboard-widgets-form" type="submit">Save widgets</button>'});
+  }
+
   async function renderOverview(root){
     const [notebooks,files,chats,announcements]=await Promise.all([
       countRows('notebooks',local.notebooks.length),countRows('file_manager_files',local.files.length),countRows('chats',local.chats.length),countRows('announcements',local.announcements.length)
     ]);
     const value=v=>v===null?'—':String(v);
     const recent=[...(local.notebooks||[]).slice(0,2).map(n=>({title:`Notebook · ${n.title}`,date:n.created_at,what:'Study space'})),...(local.files||[]).slice(0,2).map(f=>({title:`File · ${f.name}`,date:f.created_at,what:'File Manager'})),...(local.announcements||[]).slice(0,2).map(a=>({title:`Announcement · ${a.title}`,date:a.created_at,what:'School updates'}))].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
+
+    const defaultWidgetKeys=DASHBOARD_WIDGETS.map(w=>w.key);
+    const widgetKeys=Array.isArray(prefs.dashboardWidgets)?prefs.dashboardWidgets:defaultWidgetKeys;
+    let reminderRows=local.reminders||[],testRows=local.mockTests||[],alarmRows=local.alarms||[],mailRows=local.mailMessages||[];
+    if(isLive()){
+      const settled=await Promise.allSettled([
+        supa.from('student_reminders').select('id,title,due_at,completed').eq('owner_id',userId()).order('due_at',{ascending:true}).limit(30),
+        supa.from('ai_mock_tests').select('id,title,score,completed_at,frequency,created_at').eq('owner_id',userId()).order('created_at',{ascending:false}).limit(30),
+        supa.from('student_alarms').select('id,label,time_local,days,enabled').eq('owner_id',userId()).order('time_local',{ascending:true}),
+        supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100)
+      ]);
+      if(settled[0].status==='fulfilled'&&!settled[0].value.error)reminderRows=settled[0].value.data||[];
+      if(settled[1].status==='fulfilled'&&!settled[1].value.error)testRows=settled[1].value.data||[];
+      if(settled[2].status==='fulfilled'&&!settled[2].value.error)alarmRows=settled[2].value.data||[];
+      if(settled[3].status==='fulfilled'&&!settled[3].value.error)mailRows=settled[3].value.data||[];
+    }
+    const nextReminder=reminderRows.filter(x=>!x.completed).sort((a,b)=>new Date(a.due_at)-new Date(b.due_at))[0]||null;
+    const completedTests=testRows.filter(x=>x.completed_at||x.score!==null&&x.score!==undefined);
+    const latestCompletedTest=completedTests.sort((a,b)=>new Date(b.completed_at||b.created_at||0)-new Date(a.completed_at||a.created_at||0))[0]||null;
+    const activeAlarms=alarmRows.filter(x=>x.enabled);
+    const unreadMail=mailRows.filter(x=>!x.read_at).length;
+    const widgetBodies={
+      reminders:nextReminder
+        ?'<strong>'+esc(nextReminder.title)+'</strong><small>Due '+esc(fmtTime(nextReminder.due_at))+'</small><em>'+reminderRows.filter(x=>!x.completed).length+' upcoming task(s)</em>'
+        :'<strong>No upcoming reminders</strong><small>Add a study task in Planner.</small>',
+      tests:latestCompletedTest
+        ?'<strong>'+esc(String(latestCompletedTest.score))+' / '+(latestCompletedTest.questions||[]).length+'</strong><small>Latest completed AI test</small><em>'+completedTests.length+' completed test(s)</em>'
+        :'<strong>No completed tests</strong><small>Generate a practice test with AI.</small>',
+      alarms:activeAlarms.length
+        ?'<strong>'+activeAlarms.length+' active alarm(s)</strong><small>Next: '+esc(activeAlarms[0].time_local)+' · '+esc(activeAlarms[0].label)+'</small>'
+        :'<strong>No active alarms</strong><small>Set a repeating school or study alarm.</small>',
+      mail:'<strong>'+unreadMail+' unread message(s)</strong><small>Check your school inbox and drafts.</small>',
+      family:'<strong>Parent progress overview</strong><small>Share learning totals and mock-test progress with a guardian.</small>',
+      ai:'<strong>Explain, revise and practise</strong><small>Create summaries, flashcards and study plans with AI.</small>'
+    };
+    const widgetMeta={
+      reminders:{title:'Next reminder',icon:'calendar',page:'planner'},
+      tests:{title:'Mock test progress',icon:'graduation-cap',page:'tests'},
+      alarms:{title:'Your alarms',icon:'alarm-clock',page:'alarms'},
+      mail:{title:'School Mail',icon:'mail',page:'mail'},
+      family:{title:'Parent overview',icon:'users',page:'family'},
+      ai:{title:'AI study tools',icon:'sparkles',page:'ai-tools'}
+    };
+    const widgetsHtml=widgetKeys.filter(key=>widgetMeta[key]).map(key=>{
+      const meta=widgetMeta[key];
+      return '<button class="panel overview-widget" data-action="navigate-page" data-page="'+meta.page+'"><span class="overview-widget-top"><span class="overview-widget-icon">'+icon(meta.icon)+'</span><span>'+esc(meta.title)+'</span><span class="quick-action-arrow">↗</span></span><span class="overview-widget-content">'+widgetBodies[key]+'</span></button>';
+    }).join('');
+
     root.innerHTML=`<div class="page-wrap">
+      <div class="page-heading"><div><h1>Overview</h1><p>Your learning space at a glance.</p></div><div class="heading-actions"><button class="button button-secondary button-small" data-action="manage-dashboard-widgets">${icon('sliders-horizontal')} Personalize widgets</button></div></div>
       <div class="grid grid-4 overview-metrics" style="margin-bottom:16px">
         <div class="panel metric-card"><div class="metric-top"><span>Notebooks</span><span class="metric-icon">${icon('book-open')}</span></div><div class="metric-value">${value(notebooks)}</div><div class="metric-foot">Your notes and study sources</div></div>
         <div class="panel metric-card"><div class="metric-top"><span>My files</span><span class="metric-icon">${icon('folder')}</span></div><div class="metric-value">${value(files)}</div><div class="metric-foot">Your saved documents</div></div>
@@ -690,6 +757,7 @@
           <section class="profile-mini-card"><div class="profile-mini-avatar" id="overview-profile-avatar">${prefs.profilePhotoDataUrl?`<img src="${esc(prefs.profilePhotoDataUrl)}" alt="">`:esc(initials(userName()))}</div><div class="profile-mini-copy"><strong>${esc(userName())}</strong><span>${esc(userEmail())}</span></div><button class="button button-secondary button-small" data-action="navigate-settings">Edit profile</button></section>
         </div>
       </div>
+      <section class="overview-widgets-section"><div class="overview-widgets-heading"><div><strong>Dashboard widgets</strong><span>Quick views of your study day</span></div><button class="text-button" data-action="manage-dashboard-widgets">Customize</button></div><div class="overview-widgets-grid">${widgetsHtml||'<div class="panel overview-widget-empty"><strong>No widgets selected</strong><span>Use Personalize widgets to add cards to your dashboard.</span></div>'}</div></section>
     </div>`;
   }
 
@@ -1207,6 +1275,7 @@
     try{
       switch(action){
         case'close-modal':closeModal();break;
+        case'manage-dashboard-widgets':openDashboardWidgetsModal();break;
         case'compose-mail':openComposeMail();break;
         case'edit-mail-draft':{const draft=mailRowsCache.find(m=>m.id===id);if(!draft)throw new Error('Draft not found.');openComposeMail(draft);break;}
         case'save-mail-draft':await saveMailDraft();break;
@@ -1298,6 +1367,7 @@
         case'rename-file':await renameFile($('#rename-file-id').value,$('#rename-file-name').value);closeModal();break;
         case'create-chat':await createChat($('#chat-name').value,$('#chat-type').value);closeModal();break;
         case'create-reminder':await createReminder($('#reminder-title').value,$('#reminder-note').value,$('#reminder-due').value);break;
+        case'dashboard-widgets':prefs.dashboardWidgets=[...form.querySelectorAll('input[name="dashboard-widget"]:checked')].map(x=>x.value);persistPrefs();closeModal();await renderPage();toast('Dashboard widgets updated.');break;
         case'compose-mail':await sendSchoolMail(form);break;
         case'create-alarm':{const days=[...form.querySelectorAll('input[name="alarm-day"]:checked')].map(x=>Number(x.value));await createAlarm($('#alarm-label').value,$('#alarm-time').value,days);break;}
         case'generate-mock-test':await generateMockTest(form);break;
