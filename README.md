@@ -67,3 +67,25 @@ This web workspace is labelled **2.2.6** to match the requested target. The GitH
 ## GitHub sync
 
 The web app is committed in the [web/2.2.6-student-ui branch](https://github.com/DeveloperArijitSharma/Lodha-Inspiro-Source-Code/tree/web/2.2.6-student-ui) under the `web/` directory. The native Flutter `main` branch and its `pubspec.yaml` version were left unchanged.
+
+
+## v3 feature migration
+
+The web app now includes Planner and reminders, Groq-generated daily/weekly/monthly MCQ practice tests, a privacy-limited parent progress overview, two-person audio/video calling, a school staff/admin area, Google OAuth entry, and a 100 MB per-account file quota.
+
+After applying the original setup bundle and the existing notebook/classroom/file/messaging migrations, run **database/lodha-inspiro-v3-features.sql** in the Supabase SQL Editor. Review the SQL before applying it to an existing production project.
+
+### Google sign-in
+The Google button uses Supabase OAuth. Enable Google under Supabase Dashboard → Authentication → Sign In / Providers, configure the Google OAuth client, and add your deployed Pages domain to the Supabase redirect allow-list. The button alone cannot enable Google provider credentials.
+
+### School administration
+Every account starts with the student role. A school owner must identify the first admin account and run the one-time role assignment SQL shown at the bottom of the v3 migration. Admins can then add already-registered staff accounts by email and publish school notices. Students cannot assign themselves staff or admin privileges.
+
+### Parent overview
+Students generate a one-time invite code in Parent overview and share it privately with a guardian. The guardian signs in to their own account and accepts the code. The parent view exposes counts and mock-test averages only, not messages or notebook contents.
+
+### Calling
+Calls use browser WebRTC audio/video and Supabase Realtime broadcast signalling. Calls are limited to two participants and room codes expire. The implementation uses a public STUN endpoint; some networks require a TURN relay for reliable connectivity. A production deployment should configure a trusted TURN provider and test camera/microphone permissions on target devices. Calls require HTTPS and two authenticated accounts.
+
+### Reminders and storage
+Browser notifications are delivered while the site is open and notification permission is granted; this static site does not provide push notifications after the browser is closed. Cloud file storage is capped at 100 MB per user in both the UI and a database trigger. Apply the migration for server-side enforcement.
