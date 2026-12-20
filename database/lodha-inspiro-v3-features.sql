@@ -54,13 +54,19 @@ on conflict (user_id) do update set email=excluded.email,display_name=excluded.d
 -- Roles are assigned by a trusted administrator, never by the signed-in user.
 create table if not exists public.school_user_roles (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  role text not null default 'student' check (role in ('student','teacher','staff','admin')),
+  role text not null default 'student' check (role in ('student','teacher','staff','admin','coordinator','counselor','librarian','office')),
   assigned_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now()
 );
 insert into public.school_user_roles(user_id,role)
 select id,'student' from auth.users
 on conflict(user_id) do nothing;
+ 
+alter table public.school_user_roles drop constraint if exists school_user_roles_role_check;
+alter table public.school_user_roles
+  add constraint school_user_roles_role_check
+  check (role in ('student','teacher','staff','admin','coordinator','counselor','librarian','office'));
+
 
 create or replace function public.current_school_role()
 returns text
@@ -78,7 +84,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select public.current_school_role() in ('teacher','staff','admin');
+  select public.current_school_role() in ('teacher','staff','admin','coordinator','counselor','librarian','office');
 $$;
 create or replace function public.is_school_admin()
 returns boolean
@@ -218,7 +224,7 @@ as $$
 declare v_token text;
 begin
   if auth.uid() is null then raise exception 'Sign in first.'; end if;
-  v_token := upper(encode(gen_random_bytes(12),'hex'));
+  v_token := upper(encode(extensions.gen_random_bytes(12),'hex'));
   insert into public.parent_link_invites(token,student_id,expires_at)
   values(v_token,auth.uid(),now()+interval '48 hours');
   return v_token;
@@ -337,7 +343,7 @@ as $$
 declare v_id uuid; v_code text;
 begin
   if auth.uid() is null then raise exception 'Sign in first.'; end if;
-  v_code := upper(encode(gen_random_bytes(5),'hex'));
+  v_code := upper(encode(extensions.gen_random_bytes(5),'hex'));
   insert into public.call_rooms(code,created_by) values(v_code,auth.uid()) returning id into v_id;
   insert into public.call_room_members(room_id,user_id) values(v_id,auth.uid());
   return v_code;
@@ -478,3 +484,67 @@ begin
     raise notice 'Storage object quota trigger was skipped because required Storage columns were not found.';
   end if;
 end $$;
+
+
+-- Authorization must use the server-managed school_user_roles table.
+-- Never trust editable Auth raw_user_meta_data / JWT user_metadata for staff privileges.
+drop policy if exists "teachers can view classroom recordings" on public.classroom_recordings;
+create policy "teachers can view classroom recordings"
+  on public.classroom_recordings for select to authenticated
+  using (
+    public.is_school_admin()
+    or exists (
+      select 1
+      from public.classroom_assignments a
+      join public.classroom_courses c on c.id = a.course_id
+      where a.id = classroom_recordings.assignment_id
+        and c.teacher_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "file_manager_delete_own_or_teacher_school" on public.file_manager_files;
+create policy "file_manager_delete_own_or_teacher_school"
+  on public.file_manager_files for delete to authenticated
+  using (
+    owner_id = (select auth.uid())
+    or (visibility = 'school' and public.is_school_admin())
+  );
+
+drop policy if exists "file_manager_insert_own" on public.file_manager_files;
+create policy "file_manager_insert_own"
+  on public.file_manager_files for insert to authenticated
+  with check (
+    owner_id = (select auth.uid())
+    and (
+      visibility = 'personal'
+      or (visibility = 'school' and public.is_school_staff())
+    )
+  );
+
+drop policy if exists "file_manager_update_own_or_teacher_school" on public.file_manager_files;
+create policy "file_manager_update_own_or_teacher_school"
+  on public.file_manager_files for update to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+
+grant select, update on public.school_profiles to authenticated;
+grant select on public.school_user_roles to authenticated;
+grant select on public.school_staff_directory to authenticated;
+grant select on public.school_announcements to authenticated;
+grant select, insert, update, delete on public.student_reminders to authenticated;
+grant select, insert, update, delete on public.ai_mock_tests to authenticated;
+grant select on public.parent_link_invites to authenticated;
+grant select, delete on public.parent_guardians to authenticated;
+grant select on public.call_rooms to authenticated;
+grant select on public.call_room_members to authenticated;
+
+revoke all on function public.current_school_role() from public, anon;
+revoke all on function public.is_school_staff() from public, anon;
+revoke all on function public.is_school_admin() from public, anon;
+revoke all on function public.is_call_room_member(uuid) from public, anon;
+revoke all on function public.can_access_call_topic(text) from public, anon;
+grant execute on function public.current_school_role() to authenticated;
+grant execute on function public.is_school_staff() to authenticated;
+grant execute on function public.is_school_admin() to authenticated;
+grant execute on function public.is_call_room_member(uuid) to authenticated;
+grant execute on function public.can_access_call_topic(text) to authenticated;
