@@ -686,7 +686,7 @@
     if(isLive()){
       const settled=await Promise.allSettled([
         supa.from('student_reminders').select('id,title,due_at,completed').eq('owner_id',userId()).order('due_at',{ascending:true}).limit(30),
-        supa.from('ai_mock_tests').select('id,title,score,completed_at,frequency,created_at').eq('owner_id',userId()).order('created_at',{ascending:false}).limit(30),
+        supa.from('ai_mock_tests').select('id,title,score,questions,completed_at,frequency,created_at').eq('owner_id',userId()).order('created_at',{ascending:false}).limit(30),
         supa.from('student_alarms').select('id,label,time_local,days,enabled').eq('owner_id',userId()).order('time_local',{ascending:true}),
         supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100)
       ]);
