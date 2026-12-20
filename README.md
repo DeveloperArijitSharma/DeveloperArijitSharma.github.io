@@ -116,3 +116,6 @@ Overview includes configurable quick-view widgets for upcoming reminders, AI moc
 
 
 The v3.2 and v3.3 migrations restrict privileged RPC execution, move internal authorization helpers into a non-exposed schema, remove editable user-metadata role checks, and consolidate overlapping classroom policies. The existing email-existence helper is no longer callable anonymously.
+
+
+5. database/lodha-inspiro-v3.4-search-path.sql
