@@ -126,6 +126,7 @@
   let settingsTab = 'profile';
   let pageCache = {};
   let busy = false;
+  const FILE_QUOTA_BYTES = 100 * 1024 * 1024;
   let selectedMockTest = null;
   let schoolRole = 'student';
   local.reminders = local.reminders || [];
@@ -417,6 +418,7 @@
   async function stopCall(notify=true){
     if(notify&&callChannel){try{await sendCallSignal({type:'hangup'});}catch{}}
     if(callChannel){try{await supa.removeChannel(callChannel);}catch{}}
+    if(callRoom&&isLive()){try{await supa.rpc('end_call_room',{p_room:callRoom.id});}catch{}}
     if(callPeer){callPeer.ontrack=null;callPeer.close();}if(callLocalStream)callLocalStream.getTracks().forEach(track=>track.stop());
     const localVideo=document.getElementById('call-local-video'),remoteVideo=document.getElementById('call-remote-video');if(localVideo)localVideo.srcObject=null;if(remoteVideo)remoteVideo.srcObject=null;
     callPeer=null;callChannel=null;callLocalStream=null;callRoom=null;callOfferSent=false;callPendingCandidates=[];document.getElementById('call-live-panel')?.classList.add('hidden');
@@ -426,7 +428,7 @@
     root.innerHTML='<div class="page-wrap">'+pageHeading('Audio & video calls','Start a private two-person call with a shareable room link.')+
       '<div class="key-warning">Calls require Supabase sign-in, the v3 SQL migration, microphone/camera permission and HTTPS. This build uses peer-to-peer WebRTC with a public STUN server; some school or restricted networks may require a TURN relay.</div>'+
       '<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create a call room</div><div class="panel-subtitle">Create a link, then share it with one participant.</div></div></div><button class="button button-primary" data-action="create-call-room">'+icon('video')+' Start new call</button></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Join a call</div><div class="panel-subtitle">Enter the room code from your invitation.</div></div></div><form data-form="join-call" class="form-stack"><div class="form-field"><label for="call-code">Call room code</label><input id="call-code" class="text-input" maxlength="24" value="'+esc(incoming)+'" placeholder="Paste call code" required></div><button class="button button-secondary" type="submit">Join call</button></form></section></div>'+
-      '<section id="call-live-panel" class="panel call-live-panel hidden"><div class="panel-header"><div><div class="panel-title">Call room <span id="call-active-code"></span></div><div class="panel-subtitle">Share this link with the person you are calling.</div></div><button class="button button-danger" data-action="end-call">'+icon('phone-off')+' End call</button></div><input id="call-invite-link" class="text-input" readonly><div class="call-video-grid"><div><video id="call-local-video" autoplay playsinline muted></video><span>You</span></div><div><video id="call-remote-video" autoplay playsinline></video><span>Other participant</span></div></div><p class="tiny muted">Your browser asks for microphone and camera access when you start or join. Calls are not recorded by this app.</p></section></div>';
+      '<section id="call-live-panel" class="panel call-live-panel hidden"><div class="panel-header"><div><div class="panel-title">Call room <span id="call-active-code"></span></div><div class="panel-subtitle">Share this link with the person you are calling.</div></div><button class="button button-danger" data-action="end-call">'+icon('phone-off')+' End call</button></div><div class="call-link-row"><input id="call-invite-link" class="text-input" readonly><button class="button button-secondary" data-action="copy-call-link">${icon('copy')} Copy link</button></div><div class="call-video-grid"><div><video id="call-local-video" autoplay playsinline muted></video><span>You</span></div><div><video id="call-remote-video" autoplay playsinline></video><span>Other participant</span></div></div><p class="tiny muted">Your browser asks for microphone and camera access when you start or join. Calls are not recorded by this app.</p></section></div>';
   }
 
   async function renderPage(){
@@ -696,11 +698,14 @@
   }
   async function renderFiles(root){
     let files=[],folders=[],errorText='';try{[files,folders]=await Promise.all([loadFiles(),loadFolders()]);}catch(error){errorText=error.message;files=[];}
+    const storageUsed=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0);
+    const storagePercent=Math.min(100,Math.round(storageUsed/FILE_QUOTA_BYTES*100));
     let selected=files.filter(f=>fileFilter==='all'||f.category===fileFilter).filter(f=>!fileSearch||f.name.toLowerCase().includes(fileSearch.toLowerCase()));
     if(currentFolder)selected=selected.filter(f=>f.folder_id===currentFolder);
     const categories=[['all','All files'],['school_work','School work'],['documents','Documents'],['images','Images'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
     root.innerHTML=`<div class="page-wrap">${pageHeading('File Manager','A single place for school work, notebook exports, AI files and your personal documents.',`<button class="button button-secondary" data-action="create-folder">${icon('folder-plus')} New folder</button><button class="button button-primary" data-action="choose-upload">${icon('upload')} Upload files</button>`)}
       ${errorText?`<div class="key-warning" style="margin-bottom:14px">The cloud File Manager could not load: ${esc(errorText)}. Check the <span class="mono">file_manager_files</span> table, private <span class="mono">file-manager</span> bucket and RLS policies.</div>`:''}
+      ${isLive()?`<section class="panel storage-quota-panel"><div class="storage-quota-head"><div><strong>Cloud storage</strong><span>${fmtBytes(storageUsed)} of 100 MB used</span></div><strong>${storagePercent}%</strong></div><div class="storage-quota-track"><span style="width:${storagePercent}%"></span></div><p>Each account has a 100 MB personal storage allowance.</p></section>`:''}
       <div class="file-manager-layout"><aside class="panel folder-nav"><div class="section-label" style="padding:7px 8px">CATEGORIES</div>${categories.map(([id,label])=>`<button class="folder-link ${fileFilter===id?'active':''}" data-action="file-filter" data-filter="${id}"><span>${icon(id==='all'?'folder':id==='images'?'image':id==='notebook_notes'?'book-open':'file-text')}</span><span>${label}</span><span class="folder-count">${id==='all'?files.length:files.filter(f=>f.category===id).length}</span></button>`).join('')}<div class="divider"></div><div class="section-label" style="padding:3px 8px">FOLDERS</div>${folders.map(f=>`<button class="folder-link ${currentFolder===f.id?'active':''}" data-action="open-folder" data-id="${esc(f.id)}"><span>${icon('folder')}</span><span>${esc(f.name)}</span></button>`).join('')}${currentFolder?`<button class="folder-link" data-action="root-folder">${icon('arrow-left')}<span>All folders / root</span></button>`:''}</aside>
       <section class="panel"><div class="panel-header"><div><div class="panel-title">${currentFolder?esc(folders.find(f=>f.id===currentFolder)?.name||'Folder'):categories.find(c=>c[0]===fileFilter)?.[1]||'All files'}</div><div class="panel-subtitle">${selected.length} file${selected.length===1?'':'s'} · private storage</div></div><div class="panel-head-actions"><input id="file-search" class="text-input" style="width:170px;min-height:30px;padding:6px 9px;font-size:10px" placeholder="Search files…" value="${esc(fileSearch)}"><button class="icon-button" data-action="refresh-page" title="Refresh">${icon('refresh')}</button></div></div>
        <div class="panel-body">${selected.length?`<div class="file-grid">${selected.map(f=>`<article class="file-card"><div class="file-card-head"><span class="file-type">${esc((f.extension||'FILE').toUpperCase())}</span><button class="icon-action" title="File actions" data-action="file-actions" data-id="${esc(f.id)}">${icon('more-horizontal')}</button></div><h4 title="${esc(f.name)}">${esc(f.name)}</h4><p>${fmtBytes(f.size_bytes)} · ${esc(f.category||'personal').replaceAll('_',' ')}</p><div class="file-card-foot"><span class="tiny muted">${fmtDate(f.created_at)}</span><div><button class="icon-action" title="Download" data-action="file-download" data-id="${esc(f.id)}">${icon('download')}</button><button class="icon-action" title="Rename" data-action="file-rename" data-id="${esc(f.id)}">${icon('edit')}</button><button class="icon-action" title="Delete" data-action="file-delete" data-id="${esc(f.id)}">${icon('trash')}</button></div></div></article>`).join('')}</div>`:emptyState('folder','No files in this view','Upload a document or image to start organising your work.','Upload files','choose-upload')}</div>
@@ -712,16 +717,19 @@
   }
   function safeFileName(name){return name.replace(/[^A-Za-z0-9._ -]/g,'_');}
   async function uploadFiles(files){
-    if(!files?.length)return;let count=0;
+    if(!files?.length)return;let count=0,cloudUsage=0;
+    if(isLive()){const currentFiles=await loadFiles();cloudUsage=currentFiles.reduce((sum,file)=>sum+Number(file.size_bytes||0),0);}
     for(const file of files){
       try{
         if(isLive()){
+          if(cloudUsage+file.size>FILE_QUOTA_BYTES)throw new Error('This upload would exceed your 100 MB cloud storage quota. Remove files or choose a smaller file.');
           const extension=file.name.split('.').pop().toLowerCase();const path=`${userId()}/${currentFolder?`folders/${currentFolder}`:'root'}/${uid()}_${safeFileName(file.name)}`;
           const {error:uploadError}=await supa.storage.from('file-manager').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(uploadError)throw uploadError;
           const record={owner_id:userId(),name:file.name,storage_path:path,extension,mime_type:file.type||'application/octet-stream',size_bytes:file.size,category:categoryForFile(file.name),visibility:'personal',ai_supported:['txt','md'].includes(extension),content_text:null,metadata:{source_kind:'personal',import_source:'Browser upload'}};
           let insert=await supa.from('file_manager_files').insert({...record,folder_id:currentFolder});
           if(insert.error&&/folder_id|column/i.test(insert.error.message))insert=await supa.from('file_manager_files').insert(record);
           if(insert.error){await supa.storage.from('file-manager').remove([path]);throw insert.error;}
+          cloudUsage+=file.size;
         }else{
           if(file.size>1400000)throw new Error('Demo storage supports files up to 1.4 MB. Connect Supabase for larger uploads.');
           const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read file.'));reader.readAsDataURL(file);});
@@ -856,6 +864,7 @@
         case'back-mock-tests':selectedMockTest=null;await renderPage();break;
         case'create-call-room':await createCallRoom();break;
         case'end-call':await stopCall(true);toast('Call ended.');break;
+        case'copy-call-link':await copyText($('#call-invite-link')?.value||'');toast('Call link copied.');break;
         case'backdrop-close':if(event.target===target)closeModal();break;
         case'create-notebook':openCreateNotebookModal();break;
         case'open-notebook':selectedNotebook=id;notebookTab='chat';closeSearch();await renderPage();break;
@@ -984,11 +993,8 @@
     const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
   function downloadSqlBundle(){
-    const link=document.createElement('a');
-    link.href='database/lodha-inspiro-setup-bundle.sql';
-    link.download='lodha-inspiro-setup-bundle.sql';
-    document.body.append(link);link.click();link.remove();
-    toast('Combined SQL migration bundle downloaded. Review it before running on your live project.');
+    ['database/lodha-inspiro-setup-bundle.sql','database/lodha-inspiro-v3-features.sql'].forEach((path,index)=>{const link=document.createElement('a');link.href=path;link.download=path.split('/').pop();document.body.append(link);window.setTimeout(()=>{link.click();link.remove();},index*350);});
+    toast('Base setup and v3 feature migrations downloaded. Review both before running on your live project.');
   }
 
   // Use local connection overrides saved from the Settings page.
