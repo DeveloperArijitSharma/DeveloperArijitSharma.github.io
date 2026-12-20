@@ -119,3 +119,8 @@ The v3.2 and v3.3 migrations restrict privileged RPC execution, move internal au
 
 
 5. database/lodha-inspiro-v3.4-search-path.sql
+
+
+## Lodha Inspiro 3.0.0 UI update
+
+The 3.0.0 web UI uses compact form actions, responsive mobile layouts, grouped navigation (Calls under Messages; Inspiro AI and AI mock tests under AI study tools), a distinct study-status Overview, product release announcements, and working keyboard shortcuts. The visible top-bar version is 3.0.0.
