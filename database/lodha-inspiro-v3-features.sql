@@ -94,9 +94,9 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   select public.current_school_role() = 'admin';
-$;
+$$;
 
 drop policy if exists "users and admins view school profiles" on public.school_profiles;
 create policy "users and admins view school profiles"
