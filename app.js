@@ -1432,7 +1432,7 @@
     const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
   function downloadSqlBundle(){
-    ['database/lodha-inspiro-setup-bundle.sql','database/lodha-inspiro-v3-features.sql','database/lodha-inspiro-v3.1-mail-alarms.sql','database/lodha-inspiro-v3.2-security-hardening.sql','database/lodha-inspiro-v3.3-private-helpers.sql'].forEach((path,index)=>{const link=document.createElement('a');link.href=path;link.download=path.split('/').pop();document.body.append(link);window.setTimeout(()=>{link.click();link.remove();},index*350);});
+    ['database/lodha-inspiro-setup-bundle.sql','database/lodha-inspiro-v3-features.sql','database/lodha-inspiro-v3.1-mail-alarms.sql','database/lodha-inspiro-v3.2-security-hardening.sql','database/lodha-inspiro-v3.3-private-helpers.sql','database/lodha-inspiro-v3.4-search-path.sql'].forEach((path,index)=>{const link=document.createElement('a');link.href=path;link.download=path.split('/').pop();document.body.append(link);window.setTimeout(()=>{link.click();link.remove();},index*350);});
     toast('All base and v3 setup migrations downloaded. Review and apply them in order in Supabase.');
   }
 
