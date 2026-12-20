@@ -151,7 +151,7 @@
     $('#profile-name').textContent=name;$('#profile-email').textContent=email;
     paintAvatar($('#profile-avatar'),name);paintAvatar($('#topbar-avatar'),name);
     $('#workspace-mode-label').textContent='Student workspace';
-    $('#environment-tag').textContent='v2.2.6';$('#environment-tag').classList.add('live');
+    $('#environment-tag').textContent='v3.0.0';$('#environment-tag').classList.add('live');
     $('#connection-label').textContent='Workspace ready';
     $('#connection-detail').textContent=isLive()?'Your learning space is synced.':'Your learning space is saved on this device.';
     $('#connection-dot').style.background='var(--brand)';
@@ -255,14 +255,42 @@
   function navigate(page){
     if(!page)return;if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
     $$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
-    const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||'Overview';$('#breadcrumb-current').textContent=label;
+    const nestedLabels={ai:'Inspiro AI',tests:'AI mock tests',calls:'Messages · Calls'};
+    const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||nestedLabels[page]||'Overview';$('#breadcrumb-current').textContent=label;
     renderPage();
   }
   function toggleMobileSidebar(){$('#sidebar').classList.add('mobile-open');$('#mobile-scrim').classList.add('visible');}
   function closeMobileSidebar(){$('#sidebar').classList.remove('mobile-open');$('#mobile-scrim').classList.remove('visible');}
+  let shortcutPrefixAt=0;
+  function showKeyboardShortcuts(){
+    modal('Keyboard shortcuts',`<div class="shortcut-list">
+      <div><span>Open workspace search</span><kbd>Ctrl K</kbd></div>
+      <div><span>Quick search</span><kbd>/</kbd></div>
+      <div><span>Show shortcuts</span><kbd>?</kbd></div>
+      <div><span>Go to Overview</span><kbd>G</kbd> <kbd>O</kbd></div>
+      <div><span>Go to Messages</span><kbd>G</kbd> <kbd>M</kbd></div>
+      <div><span>Go to AI study tools</span><kbd>G</kbd> <kbd>A</kbd></div>
+      <div><span>Go to Planner</span><kbd>G</kbd> <kbd>P</kbd></div>
+      <div><span>Go to File Manager</span><kbd>G</kbd> <kbd>F</kbd></div>
+      <p class="tiny muted">Shortcuts are paused while you type in an input, editor or text area.</p>
+    </div>`,{footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
+  }
   function handleGlobalKeys(event){
-    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();openSearch();}
-    if(event.key==='Escape'){closeSearch();closeModal();closeMobileSidebar();}
+    const target=event.target;
+    const typing=target&&(target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(target.tagName));
+    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();openSearch();return;}
+    if(event.key==='Escape'){closeSearch();closeModal();closeMobileSidebar();shortcutPrefixAt=0;return;}
+    if(typing||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='/'&&!$('#search-overlay').classList.contains('hidden'))return;
+    if(event.key==='/'){event.preventDefault();openSearch();return;}
+    if(event.key==='?'){event.preventDefault();showKeyboardShortcuts();return;}
+    if(shortcutPrefixAt&&Date.now()-shortcutPrefixAt<1200){
+      const key=event.key.toLowerCase();shortcutPrefixAt=0;
+      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',f:'files'};
+      if(pages[key]){event.preventDefault();navigate(pages[key]);}
+      return;
+    }
+    if(event.key.toLowerCase()==='g'){shortcutPrefixAt=Date.now();}
   }
   function openSearch(){$('#search-overlay').classList.remove('hidden');$('#global-search-input').value='';renderSearchResults();setTimeout(()=>$('#global-search-input').focus(),20);}
   function closeSearch(){$('#search-overlay').classList.add('hidden');}
@@ -351,7 +379,7 @@
         '<form data-form="submit-mock-test" class="mock-question-list">'+q.map((item,i)=>'<section class="panel mock-question"><div class="question-number">QUESTION '+(i+1)+' / '+q.length+'</div><h3>'+esc(item.question)+'</h3><div class="mock-options">'+item.options.map((option,j)=>'<label class="mock-option '+(finished&&j===Number(item.answerIndex)?'correct-option':'')+'"><input type="radio" name="question_'+i+'" value="'+j+'" '+(finished?'disabled':'')+' '+(selectedMockTest.answers&&Number(selectedMockTest.answers[i])===j?'checked':'')+' required><span>'+esc(option)+'</span></label>').join('')+'</div>'+(finished?'<div class="answer-explanation"><strong>Answer: '+esc(item.options[Number(item.answerIndex)])+'</strong><p>'+esc(item.explanation||'')+'</p></div>':'')+'</section>').join('')+
         (finished?'<button type="button" class="button button-secondary" data-action="back-mock-tests">Back to tests</button>':'<button class="button button-primary" type="submit">Submit answers</button>')+'</form></div>';return;
     }
-    root.innerHTML='<div class="page-wrap">'+pageHeading('AI mock tests','Generate daily, weekly or monthly practice tests with original questions from your study topics.')+
+    root.innerHTML='<div class="page-wrap">'+pageHeading('AI mock tests','Generate daily, weekly or monthly practice tests with original questions from your study topics.')+'<div class="section-tabs"><button class="section-tab" data-action="navigate-page" data-page="ai">'+icon('sparkles')+' Inspiro AI</button><button class="section-tab" data-action="navigate-page" data-page="ai-tools">'+icon('wand')+' Study tools</button><button class="section-tab active" data-action="navigate-page" data-page="tests">'+icon('graduation-cap')+' Mock tests</button></div>'+
       (problem?'<div class="key-warning">'+esc(problem)+'. Apply the v3 features SQL migration for cloud test history.</div>':'')+
       '<section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create a practice test</div><div class="panel-subtitle">Questions are generated by your configured Groq AI model.</div></div><span class="badge info">AI POWERED</span></div><form data-form="generate-mock-test" class="form-stack feature-form"><div class="form-row"><div class="form-field"><label for="mock-subject">Subject</label><input class="text-input" id="mock-subject" maxlength="80" placeholder="e.g. Biology" required></div><div class="form-field"><label for="mock-topic">Topic or chapter</label><input class="text-input" id="mock-topic" maxlength="140" placeholder="e.g. The digestive system" required></div></div><div class="form-row"><div class="form-field"><label for="mock-frequency">Test schedule</label><select class="select-input" id="mock-frequency"><option value="daily">Daily · 5 questions</option><option value="weekly">Weekly · 15 questions</option><option value="monthly">Monthly · 30 questions</option></select></div><div class="form-field"><label for="mock-difficulty">Difficulty</label><select class="select-input" id="mock-difficulty"><option value="mixed">Mixed</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="challenging">Challenging</option></select></div></div><button class="button button-primary" type="submit">'+icon('sparkles')+' Generate AI test</button></form></section>'+
       '<section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Your test history</div><div class="panel-subtitle">'+rows.length+' generated tests</div></div></div><div class="feature-list">'+(rows.map(t=>'<button class="feature-list-row feature-list-button" data-action="open-mock-test" data-id="'+esc(t.id)+'"><span class="feature-list-icon">'+icon('graduation-cap')+'</span><span class="feature-list-copy"><strong>'+esc(t.title)+'</strong><small>'+esc(t.subject)+' · '+esc(t.frequency)+' · '+(t.completed_at?'Completed':'Not attempted')+'</small></span><span class="badge">'+(t.score===null||t.score===undefined?'OPEN':esc(String(t.score))+' / '+(t.questions||[]).length)+'</span>'+icon('arrow-up-right')+'</button>').join('')||'<div class="empty-state"><h3>No tests yet</h3><p>Generate your first AI practice test above.</p></div>')+'</div></section></div>';
@@ -425,7 +453,7 @@
   }
   async function renderCalls(root){
     const incoming=new URLSearchParams(window.location.search).get('call')||'';
-    root.innerHTML='<div class="page-wrap">'+pageHeading('Audio & video calls','Start a private two-person call with a shareable room link.')+
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Audio & video calls','Start a private two-person call with a shareable room link.')+'<div class="section-tabs"><button class="section-tab" data-action="navigate-page" data-page="messages">'+icon('messages-square')+' Messages</button><button class="section-tab active" data-action="navigate-page" data-page="calls">'+icon('video')+' Calls</button></div>'+
       '<div class="key-warning">Calls require Supabase sign-in, the v3 SQL migration, microphone/camera permission and HTTPS. This build uses peer-to-peer WebRTC with a public STUN server; some school or restricted networks may require a TURN relay.</div>'+
       '<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create a call room</div><div class="panel-subtitle">Create a link, then share it with one participant.</div></div></div><button class="button button-primary" data-action="create-call-room">'+icon('video')+' Start new call</button></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Join a call</div><div class="panel-subtitle">Enter the room code from your invitation.</div></div></div><form data-form="join-call" class="form-stack"><div class="form-field"><label for="call-code">Call room code</label><input id="call-code" class="text-input" maxlength="24" value="'+esc(incoming)+'" placeholder="Paste call code" required></div><button class="button button-secondary" type="submit">Join call</button></form></section></div>'+
       '<section id="call-live-panel" class="panel call-live-panel hidden"><div class="panel-header"><div><div class="panel-title">Call room <span id="call-active-code"></span></div><div class="panel-subtitle">Share this link with the person you are calling.</div></div><button class="button button-danger" data-action="end-call">'+icon('phone-off')+' End call</button></div><div class="call-link-row"><input id="call-invite-link" class="text-input" readonly><button class="button button-secondary" data-action="copy-call-link">'+icon('copy')+' Copy link</button></div><div class="call-video-grid"><div><video id="call-local-video" autoplay playsinline muted></video><span>You</span></div><div><video id="call-remote-video" autoplay playsinline></video><span>Other participant</span></div></div><div class="call-controls"><button class="button button-secondary button-small" data-action="toggle-mic">Mute microphone</button><button class="button button-secondary button-small" data-action="toggle-camera">Turn camera off</button></div><p class="tiny muted">Your browser asks for microphone and camera access when you start or join. Calls are not recorded by this app.</p></section></div>';
@@ -458,7 +486,7 @@
     }finally{if(button){button.disabled=false;button.innerHTML=icon('sparkles')+' Generate with AI';}}
   }
   function renderAiTools(root){
-    root.innerHTML='<div class="page-wrap">'+pageHeading('AI study tools','Generate clearer explanations, revision material, flashcards and practice activities.')+
+    root.innerHTML='<div class="page-wrap">'+pageHeading('AI study tools','Generate clearer explanations, revision material, flashcards and practice activities.')+'<div class="section-tabs"><button class="section-tab" data-action="navigate-page" data-page="ai">'+icon('sparkles')+' Inspiro AI</button><button class="section-tab active" data-action="navigate-page" data-page="ai-tools">'+icon('wand')+' Study tools</button><button class="section-tab" data-action="navigate-page" data-page="tests">'+icon('graduation-cap')+' Mock tests</button></div>'+
       '<section class="panel ai-tool-panel"><div class="panel-header"><div><div class="panel-title">Choose a study tool</div><div class="panel-subtitle">Active provider: '+esc((prefs.aiProvider||'groq').toUpperCase())+'</div></div><span class="badge info">STUDY AI</span></div>'+
       '<form data-form="ai-tool" id="ai-tool-form" class="form-stack feature-form">'+
       '<div class="form-field"><label for="ai-tool-task">What should AI create?</label><select id="ai-tool-task" class="select-input"><option value="explain">Explain a topic simply</option><option value="summarize">Summarize notes</option><option value="flashcards">Create flashcards</option><option value="studyplan">Build a 7-day study plan</option><option value="revision">Create revision notes</option><option value="practice">Create practice questions</option></select></div>'+
@@ -674,96 +702,65 @@
   }
 
   async function renderOverview(root){
-    const [notebooks,files,chats,announcements]=await Promise.all([
-      countRows('notebooks',local.notebooks.length),countRows('file_manager_files',local.files.length),countRows('chats',local.chats.length),countRows('announcements',local.announcements.length)
+    const [notebooks,files,chats]=await Promise.all([
+      countRows('notebooks',local.notebooks.length),
+      countRows('file_manager_files',local.files.length),
+      countRows('chats',local.chats.length)
     ]);
-    const value=v=>v===null?'—':String(v);
-    const recent=[...(local.notebooks||[]).slice(0,2).map(n=>({title:`Notebook · ${n.title}`,date:n.created_at,what:'Study space'})),...(local.files||[]).slice(0,2).map(f=>({title:`File · ${f.name}`,date:f.created_at,what:'File Manager'})),...(local.announcements||[]).slice(0,2).map(a=>({title:`Announcement · ${a.title}`,date:a.created_at,what:'School updates'}))].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
-
-    const defaultWidgetKeys=DASHBOARD_WIDGETS.map(w=>w.key);
-    const widgetKeys=Array.isArray(prefs.dashboardWidgets)?prefs.dashboardWidgets:defaultWidgetKeys;
-    let reminderRows=local.reminders||[],testRows=local.mockTests||[],alarmRows=local.alarms||[],mailRows=local.mailMessages||[];
+    let reminders=local.reminders||[],tests=local.mockTests||[],alarms=local.alarms||[],mail=local.mailMessages||[],notices=local.announcements||[];
     if(isLive()){
-      const settled=await Promise.allSettled([
-        supa.from('student_reminders').select('id,title,due_at,completed').eq('owner_id',userId()).order('due_at',{ascending:true}).limit(30),
-        supa.from('ai_mock_tests').select('id,title,score,questions,completed_at,frequency,created_at').eq('owner_id',userId()).order('created_at',{ascending:false}).limit(30),
-        supa.from('student_alarms').select('id,label,time_local,days,enabled').eq('owner_id',userId()).order('time_local',{ascending:true}),
-        supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100)
+      const results=await Promise.allSettled([
+        fetchReminders(),loadMockTests(),loadAlarms(),
+        supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100),
+        supa.from('school_announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(4)
       ]);
-      if(settled[0].status==='fulfilled'&&!settled[0].value.error)reminderRows=settled[0].value.data||[];
-      if(settled[1].status==='fulfilled'&&!settled[1].value.error)testRows=settled[1].value.data||[];
-      if(settled[2].status==='fulfilled'&&!settled[2].value.error)alarmRows=settled[2].value.data||[];
-      if(settled[3].status==='fulfilled'&&!settled[3].value.error)mailRows=settled[3].value.data||[];
+      if(results[0].status==='fulfilled')reminders=results[0].value;
+      if(results[1].status==='fulfilled')tests=results[1].value;
+      if(results[2].status==='fulfilled')alarms=results[2].value;
+      if(results[3].status==='fulfilled'&&!results[3].value.error)mail=results[3].value.data||[];
+      if(results[4].status==='fulfilled'&&!results[4].value.error)notices=results[4].value.data||[];
     }
-    const nextReminder=reminderRows.filter(x=>!x.completed).sort((a,b)=>new Date(a.due_at)-new Date(b.due_at))[0]||null;
-    const completedTests=testRows.filter(x=>x.completed_at||x.score!==null&&x.score!==undefined);
-    const latestCompletedTest=completedTests.sort((a,b)=>new Date(b.completed_at||b.created_at||0)-new Date(a.completed_at||a.created_at||0))[0]||null;
-    const activeAlarms=alarmRows.filter(x=>x.enabled);
-    const unreadMail=mailRows.filter(x=>!x.read_at).length;
-    const widgetBodies={
-      reminders:nextReminder
-        ?'<strong>'+esc(nextReminder.title)+'</strong><small>Due '+esc(fmtTime(nextReminder.due_at))+'</small><em>'+reminderRows.filter(x=>!x.completed).length+' upcoming task(s)</em>'
-        :'<strong>No upcoming reminders</strong><small>Add a study task in Planner.</small>',
-      tests:latestCompletedTest
-        ?'<strong>'+esc(String(latestCompletedTest.score))+' / '+(latestCompletedTest.questions||[]).length+'</strong><small>Latest completed AI test</small><em>'+completedTests.length+' completed test(s)</em>'
-        :'<strong>No completed tests</strong><small>Generate a practice test with AI.</small>',
-      alarms:activeAlarms.length
-        ?'<strong>'+activeAlarms.length+' active alarm(s)</strong><small>Next: '+esc(activeAlarms[0].time_local)+' · '+esc(activeAlarms[0].label)+'</small>'
-        :'<strong>No active alarms</strong><small>Set a repeating school or study alarm.</small>',
-      mail:'<strong>'+unreadMail+' unread message(s)</strong><small>Check your school inbox and drafts.</small>',
-      family:'<strong>Parent progress overview</strong><small>Share learning totals and mock-test progress with a guardian.</small>',
-      ai:'<strong>Explain, revise and practise</strong><small>Create summaries, flashcards and study plans with AI.</small>'
-    };
-    const widgetMeta={
-      reminders:{title:'Next reminder',icon:'calendar',page:'planner'},
-      tests:{title:'Mock test progress',icon:'graduation-cap',page:'tests'},
-      alarms:{title:'Your alarms',icon:'alarm-clock',page:'alarms'},
-      mail:{title:'School Mail',icon:'mail',page:'mail'},
-      family:{title:'Parent overview',icon:'users',page:'family'},
-      ai:{title:'AI study tools',icon:'sparkles',page:'ai-tools'}
-    };
-    const widgetsHtml=widgetKeys.filter(key=>widgetMeta[key]).map(key=>{
-      const meta=widgetMeta[key];
-      return '<button class="panel overview-widget" data-action="navigate-page" data-page="'+meta.page+'"><span class="overview-widget-top"><span class="overview-widget-icon">'+icon(meta.icon)+'</span><span>'+esc(meta.title)+'</span><span class="quick-action-arrow">↗</span></span><span class="overview-widget-content">'+widgetBodies[key]+'</span></button>';
-    }).join('');
-
-    root.innerHTML=`<div class="page-wrap">
-      <div class="page-heading"><div><h1>Overview</h1><p>Your learning space at a glance.</p></div><div class="heading-actions"><button class="button button-secondary button-small" data-action="manage-dashboard-widgets">${icon('sliders-horizontal')} Personalize widgets</button></div></div>
-      <div class="grid grid-4 overview-metrics" style="margin-bottom:16px">
-        <div class="panel metric-card"><div class="metric-top"><span>Notebooks</span><span class="metric-icon">${icon('book-open')}</span></div><div class="metric-value">${value(notebooks)}</div><div class="metric-foot">Your notes and study sources</div></div>
-        <div class="panel metric-card"><div class="metric-top"><span>My files</span><span class="metric-icon">${icon('folder')}</span></div><div class="metric-value">${value(files)}</div><div class="metric-foot">Your saved documents</div></div>
-        <div class="panel metric-card"><div class="metric-top"><span>Conversations</span><span class="metric-icon">${icon('messages-square')}</span></div><div class="metric-value">${value(chats)}</div><div class="metric-foot">Chats with your school community</div></div>
-        <div class="panel metric-card"><div class="metric-top"><span>Announcements</span><span class="metric-icon">${icon('megaphone')}</span></div><div class="metric-value">${value(announcements)}</div><div class="metric-foot">School updates and notices</div></div>
-      </div>
-      <div class="grid overview-grid overview-student-grid">
-        <div class="grid" style="gap:15px">
-          <section class="panel"><div class="panel-header"><div><div class="panel-title">Pick up where you left off</div><div class="panel-subtitle">Jump straight into your learning tools</div></div><span class="badge success">READY TO GO</span></div>
-            <div class="grid grid-2 quick-action-grid">
-              <button class="quick-action-card" data-action="navigate-page" data-page="ai"><span class="item-icon">${icon('sparkles')}</span><span class="quick-action-copy"><strong>Ask Inspiro AI</strong><span>Explore ideas and understand topics</span></span><span class="quick-action-arrow">↗</span></button>
-              <button class="quick-action-card" data-action="navigate-page" data-page="notebooks"><span class="item-icon">${icon('book-open')}</span><span class="quick-action-copy"><strong>Open notebooks</strong><span>Learn from your own sources</span></span><span class="quick-action-arrow">↗</span></button>
-              <button class="quick-action-card" data-action="navigate-page" data-page="classwork"><span class="item-icon">${icon('graduation-cap')}</span><span class="quick-action-copy"><strong>View classwork</strong><span>Assignments and submissions</span></span><span class="quick-action-arrow">↗</span></button>
-              <button class="quick-action-card" data-action="navigate-page" data-page="files"><span class="item-icon">${icon('folder')}</span><span class="quick-action-copy"><strong>Manage files</strong><span>Keep school work organised</span></span><span class="quick-action-arrow">↗</span></button>
-            </div>
-          </section>
-          <section class="panel"><div class="panel-header"><div><div class="panel-title">Your study toolkit</div><div class="panel-subtitle">A little space for every kind of school work</div></div></div><div class="study-tool-list">
-            <button class="study-tool" data-action="navigate-page" data-page="notebooks"><span class="study-tool-icon green">${icon('book-mark')}</span><span><strong>Notebooks</strong><small>Collect sources, notes and explanations</small></span><span class="quick-action-arrow">↗</span></button>
-            <button class="study-tool" data-action="navigate-page" data-page="classwork"><span class="study-tool-icon blue">${icon('list-checks')}</span><span><strong>Classwork</strong><small>Keep track of assignments and due dates</small></span><span class="quick-action-arrow">↗</span></button>
-            <button class="study-tool" data-action="navigate-page" data-page="messages"><span class="study-tool-icon violet">${icon('messages-square')}</span><span><strong>Messages</strong><small>Stay in touch with classmates and teachers</small></span><span class="quick-action-arrow">↗</span></button>
-          </div></section>
-        </div>
-        <div class="grid overview-side-stack" style="gap:15px;align-content:start">
-          <section class="panel"><div class="panel-header"><div><div class="panel-title">Recent activity</div><div class="panel-subtitle">Your latest workspace updates</div></div><button class="icon-action" data-action="refresh-page" title="Refresh">${icon('refresh')}</button></div><div class="panel-body" id="recent-activity">${recent.length?recent.map(a=>`<div class="activity-line"><span class="activity-marker"></span><div class="activity-copy"><strong>${esc(a.title)}</strong><time>${esc(a.what)} · ${fmtTime(a.date)}</time></div></div>`).join(''):'<div class="muted tiny">Your recent work will show up here.</div>'}</div></section>
-          <section class="ai-home-card"><div class="ai-home-orb">${icon('sparkles')}</div><div><span class="eyebrow">YOUR STUDY COMPANION</span><h3>Need a hand?</h3><p>Ask Inspiro AI to explain a tricky topic, help plan revision or brainstorm an idea.</p><button class="button button-primary button-small" data-action="navigate-page" data-page="ai">Open Inspiro AI ${icon('arrow-up-right')}</button></div></section>
-          <section class="profile-mini-card"><div class="profile-mini-avatar" id="overview-profile-avatar">${prefs.profilePhotoDataUrl?`<img src="${esc(prefs.profilePhotoDataUrl)}" alt="">`:esc(initials(userName()))}</div><div class="profile-mini-copy"><strong>${esc(userName())}</strong><span>${esc(userEmail())}</span></div><button class="button button-secondary button-small" data-action="navigate-settings">Edit profile</button></section>
-        </div>
-      </div>
-      <section class="overview-widgets-section"><div class="overview-widgets-heading"><div><strong>Dashboard widgets</strong><span>Quick views of your study day</span></div><button class="text-button" data-action="manage-dashboard-widgets">Customize</button></div><div class="overview-widgets-grid">${widgetsHtml||'<div class="panel overview-widget-empty"><strong>No widgets selected</strong><span>Use Personalize widgets to add cards to your dashboard.</span></div>'}</div></section>
-    </div>`;
+    const pending=reminders.filter(x=>!x.completed).sort((a,b)=>new Date(a.due_at)-new Date(b.due_at));
+    const completedTests=tests.filter(x=>x.completed_at||x.score!==null&&x.score!==undefined);
+    const unread=mail.filter(x=>!x.read_at).length;
+    const activeAlarms=alarms.filter(x=>x.enabled);
+    const releaseNotes=[
+      {title:'Lodha Inspiro 3.0 is here',body:'A refreshed workspace with a more compact planner, responsive layouts and clearer navigation.',tag:'PRODUCT UPDATE'},
+      {title:'AI study tools are together',body:'Open Inspiro AI, study generators and mock tests from one place.',tag:'NEW TOOLS'},
+      {title:'Messages now includes Calls',body:'Switch between conversations and audio/video calls without a separate navigation item.',tag:'COMMUNICATION'}
+    ];
+    const noticeHtml=(notices.length?notices.slice(0,3).map(n=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body||'')+'</p><small>'+fmtDate(n.created_at)+'</small></div></article>').join(''):releaseNotes.map(n=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body)+'</p><small>'+esc(n.tag)+'</small></div></article>').join(''));
+    root.innerHTML='<div class="page-wrap">'+
+      '<div class="page-heading"><div><h1>Overview</h1><p>Your study status and the things that need your attention.</p></div><div class="heading-actions"><button class="button button-secondary button-small" data-action="show-shortcuts">'+icon('keyboard')+' Shortcuts</button><button class="button button-primary button-small" data-action="navigate-page" data-page="planner">'+icon('plus')+' Add reminder</button></div></div>'+
+      '<div class="grid grid-4 overview-metrics">'+
+        '<div class="panel metric-card"><div class="metric-top"><span>Pending reminders</span><span class="metric-icon">'+icon('calendar')+'</span></div><div class="metric-value">'+pending.length+'</div><div class="metric-foot">Tasks still to complete</div></div>'+
+        '<div class="panel metric-card"><div class="metric-top"><span>Completed tests</span><span class="metric-icon">'+icon('graduation-cap')+'</span></div><div class="metric-value">'+completedTests.length+'</div><div class="metric-foot">AI practice sessions</div></div>'+
+        '<div class="panel metric-card"><div class="metric-top"><span>Unread school mail</span><span class="metric-icon">'+icon('mail')+'</span></div><div class="metric-value">'+unread+'</div><div class="metric-foot">Messages waiting for you</div></div>'+
+        '<div class="panel metric-card"><div class="metric-top"><span>Active alarms</span><span class="metric-icon">'+icon('alarm-clock')+'</span></div><div class="metric-value">'+activeAlarms.length+'</div><div class="metric-foot">Scheduled reminders</div></div>'+
+      '</div>'+
+      '<div class="grid overview-v3-grid">'+
+        '<section class="panel overview-focus"><div class="panel-header"><div><div class="panel-title">Next up</div><div class="panel-subtitle">Your nearest upcoming study task</div></div><button class="text-button" data-action="navigate-page" data-page="planner">Open planner ↗</button></div>'+
+          (pending[0]?'<div class="next-task"><span class="next-task-icon">'+icon('calendar-clock')+'</span><div><strong>'+esc(pending[0].title)+'</strong><p>'+esc(pending[0].note||'No extra notes')+'</p><small>'+esc(fmtTime(pending[0].due_at))+'</small></div></div>':'<div class="empty-state compact-empty"><h3>You are all caught up</h3><p>No pending reminders. Add a task whenever you need one.</p><button class="button button-primary button-small" data-action="navigate-page" data-page="planner">'+icon('plus')+' Add a reminder</button></div>')+
+        '</section>'+
+        '<section class="panel overview-announcements"><div class="panel-header"><div><div class="panel-title">Latest announcements</div><div class="panel-subtitle">School notices and product updates</div></div><button class="text-button" data-action="navigate-page" data-page="announcements">View all ↗</button></div><div class="notice-list">'+noticeHtml+'</div></section>'+
+      '</div>'+
+      '<section class="overview-launch"><div class="overview-launch-heading"><div><strong>Quick launch</strong><span>Jump directly to a workspace</span></div></div><div class="overview-launch-grid">'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="ai-tools"><span>'+icon('wand')+'</span><strong>AI study tools</strong><small>AI, flashcards and mock tests</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="messages"><span>'+icon('messages-square')+'</span><strong>Messages</strong><small>Chats and calls</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="notebooks"><span>'+icon('book-open')+'</span><strong>Notebooks</strong><small>'+notebooks+' study spaces</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="files"><span>'+icon('folder')+'</span><strong>File Manager</strong><small>'+files+' saved files</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="mail"><span>'+icon('mail')+'</span><strong>School Mail</strong><small>'+unread+' unread messages</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="classwork"><span>'+icon('graduation-cap')+'</span><strong>Classwork</strong><small>Assignments and submissions</small></button>'+
+      '</div></section>'+
+      '<div class="overview-footer-note"><span>'+icon('activity')+'</span><span>Workspace overview · '+chats+' conversations · '+notices.length+' school notices</span><button class="text-button" data-action="show-shortcuts">Keyboard shortcuts</button></div>'+
+    '</div>';
   }
+
 
   function renderAiPage(root){
     const messages=local.aiMessages||[];
-    root.innerHTML=`<div class="page-wrap">${pageHeading('Inspiro AI','A general-purpose learning assistant for explanations, brainstorming, revision and quick questions.',`<button class="button button-secondary" data-action="clear-ai-chat">${icon('trash')} Clear chat</button><button class="button button-primary" data-action="open-ai-key">${icon('key')} Configure AI</button>`)}
+    root.innerHTML=`<div class="page-wrap">${aiSectionTabs}${pageHeading('Inspiro AI','A general-purpose learning assistant for explanations, brainstorming, revision and quick questions.',`<button class="button button-secondary" data-action="clear-ai-chat">${icon('trash')} Clear chat</button><button class="button button-primary" data-action="open-ai-key">${icon('key')} Configure AI</button>`)}
+    const aiSectionTabs='<div class="section-tabs"><button class="section-tab active" data-action="navigate-page" data-page="ai">'+icon('sparkles')+' Inspiro AI</button><button class="section-tab" data-action="navigate-page" data-page="ai-tools">'+icon('wand')+' Study tools</button><button class="section-tab" data-action="navigate-page" data-page="tests">'+icon('graduation-cap')+' Mock tests</button></div>';
       <div class="ai-layout"><section class="panel ai-chat-panel"><div class="ai-chat-header"><div class="ai-chat-title"><div class="ai-orb">${icon('sparkles')}</div><div><strong>Inspiro AI</strong><span>${prefs.groqKey?'Groq connected · '+esc(CONFIG.groqModel):'Waiting for your Groq API key'}</span></div></div><span class="badge ${prefs.groqKey?'success':'warning'}"><span class="dot"></span>${prefs.groqKey?'READY':'SETUP REQUIRED'}</span></div>
         <div class="ai-chat-messages" id="ai-messages">${messages.map(renderAiMessage).join('')}</div>
         <div class="ai-composer"><div class="composer-box"><textarea id="ai-input" placeholder="Ask anything about your studies, a concept, or an idea…" rows="2"></textarea><div class="composer-toolbar"><span class="composer-hint">Enter to send · Ctrl + Enter for a new line</span><div class="composer-tools"><button class="icon-button" data-action="open-ai-key" title="AI settings">${icon('settings')}</button><button class="button button-primary button-small" id="ai-send" data-action="send-ai">${icon('send')} Send</button></div></div></div><div class="tiny muted" style="margin:7px 2px 0">AI can make mistakes. Check important facts against your class material.</div></div>
@@ -1166,7 +1163,7 @@
     const filtered=chats.filter(c=>c.chat_type===chatFilter);
     let active=chats.find(c=>c.id===selectedChat),messages=[];
     if(active){try{messages=await loadMessages(active.id);}catch(error){errorText=error.message;}}
-    root.innerHTML=`<div class="page-wrap">${pageHeading('Messages','Stay in touch with classmates, teachers and study groups.',`<button class="button button-primary" data-action="create-chat">${icon('plus')} New conversation</button>`)}
+    root.innerHTML=`<div class="page-wrap">${pageHeading('Messages','Stay in touch with classmates, teachers and study groups.',`<button class="button button-primary" data-action="create-chat">${icon('plus')} New conversation</button>`)}<div class="section-tabs"><button class="section-tab active" data-action="navigate-page" data-page="messages">${icon('messages-square')} Messages</button><button class="section-tab" data-action="navigate-page" data-page="calls">${icon('video')} Calls</button></div>
       ${errorText?`<div class="key-warning" style="margin-bottom:12px">Messages could not load: ${esc(errorText)}. Verify the existing <span class="mono">chats</span> and <span class="mono">messages</span> tables and their participant RLS policies.</div>`:''}
       <section class="panel messages-layout"><div class="conversation-list"><div class="tabs"><button class="tab ${chatFilter==='classmate'?'active':''}" data-action="chat-filter" data-filter="classmate">Classmates</button><button class="tab ${chatFilter==='teacher'?'active':''}" data-action="chat-filter" data-filter="teacher">Teachers</button><button class="tab ${chatFilter==='group'?'active':''}" data-action="chat-filter" data-filter="group">Groups</button></div>${filtered.map(c=>`<button class="conversation-item ${c.id===selectedChat?'active':''}" data-action="open-chat" data-id="${esc(c.id)}"><span class="conversation-avatar">${initials(c.chat_name)}</span><span style="min-width:0"><strong>${esc(c.chat_name)}</strong><small>${esc(c.chat_type||'conversation')}</small></span></button>`).join('')||`<div class="empty-state" style="padding:24px 10px"><div class="empty-state-icon">${icon('messages-square')}</div><h3>No conversations</h3><p>Create a conversation to start messaging.</p><button class="button button-secondary button-small" data-action="create-chat">New conversation</button></div>`}</div>
       <div class="conversation-view">${active?`<div class="conversation-view-head"><div><strong>${esc(active.chat_name)}</strong><div class="tiny muted" style="margin-top:3px">${esc(active.chat_type||'conversation')}</div></div><button class="icon-button" data-action="refresh-page" title="Refresh messages">${icon('refresh')}</button></div><div class="conversation-messages" id="conversation-messages">${messages.map(m=>renderChatMessage(m)).join('')||'<div class="messages-placeholder">No messages yet. Start the conversation below.</div>'}</div><div class="message-composer"><input id="message-input" class="text-input" placeholder="Write a message…"><button class="button button-primary button-small" data-action="send-message" data-id="${esc(active.id)}">${icon('send')} Send</button></div>`:`<div class="messages-placeholder">${errorText?'The conversation list could not be loaded.':'Select a conversation or create a new one.'}</div>`}</div></section></div>`;
@@ -1204,7 +1201,9 @@
       if(legacy.error&&school.error)errorText=legacy.error.message+'; '+school.error.message;
       rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     }
-    root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','Important school news and classroom updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
+    const releaseNotes=[{title:'Lodha Inspiro 3.0 is now available',body:'The workspace now includes a compact planner, updated navigation, a clearer overview and mobile layout refinements.',created_at:'2026-12-20T08:00:00.000Z'},{title:'AI study tools have a new home',body:'Inspiro AI, study generators and AI mock tests are grouped together under AI study tools.',created_at:'2026-12-20T08:05:00.000Z'},{title:'Messages and Calls are connected',body:'Use the tabs inside Messages to switch between text conversations and audio/video calls.',created_at:'2026-12-20T08:10:00.000Z'}];
+    if(!rows.length)rows=releaseNotes.map(x=>({...x,source:'release'}));
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
       (errorText?'<div class="key-warning" style="margin-bottom:14px">Could not load announcements: '+esc(errorText)+'. Apply the v3 feature migration for school notices.</div>':'')+
       '<div class="grid grid-2">'+rows.map(a=>'<article class="panel" style="padding:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="badge info">SCHOOL UPDATE</span><span class="tiny muted">'+fmtDate(a.created_at)+'</span></div><h3 style="font:650 14px Manrope;margin:15px 0 8px">'+esc(a.title||'Announcement')+'</h3><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">'+esc(a.body||'')+'</p></article>').join('')+'</div>'+
       (rows.length?'<div class="tiny muted" style="margin-top:16px">Showing announcements visible to your account.</div>':emptyState('megaphone','No announcements yet','School notices will appear here when they are published.'))+'</div>';
@@ -1276,6 +1275,7 @@
       switch(action){
         case'close-modal':closeModal();break;
         case'manage-dashboard-widgets':openDashboardWidgetsModal();break;
+        case'show-shortcuts':showKeyboardShortcuts();break;
         case'compose-mail':openComposeMail();break;
         case'edit-mail-draft':{const draft=mailRowsCache.find(m=>m.id===id);if(!draft)throw new Error('Draft not found.');openComposeMail(draft);break;}
         case'save-mail-draft':await saveMailDraft();break;
