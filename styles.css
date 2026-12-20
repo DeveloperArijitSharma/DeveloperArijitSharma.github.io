@@ -539,3 +539,22 @@ html[data-theme="light"] .icon-action,html[data-theme="light"] .icon-button{
  .launch-tile>span{width:27px;height:27px}
  .overview-footer-note{flex-wrap:wrap}
 }
+
+/* Final control sizing and icon contrast guardrails. */
+.form-stack>.button,
+.form-stack>button[type="submit"],
+.feature-form>.button,
+.feature-form>button[type="submit"],
+.mock-question-list>button[type="submit"]{
+  align-self:flex-start!important;
+  width:auto!important;
+  height:38px!important;
+  min-height:38px!important;
+  max-height:42px!important;
+  flex:0 0 38px!important;
+}
+.button-primary svg{stroke:#075c3e!important}
+.button-secondary svg,.button-ghost svg{stroke:#65e7ae!important}
+.button-danger svg{stroke:#ff9a9a!important}
+.profile-photo-actions .button-secondary svg{stroke:#65e7ae!important}
+.feature-list-icon svg,.metric-icon svg,.item-icon svg,.nav-icon svg,.section-tab svg{stroke:currentColor!important}
