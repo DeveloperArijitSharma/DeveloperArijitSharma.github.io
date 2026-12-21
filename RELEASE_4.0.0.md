@@ -59,11 +59,15 @@ Deliver one reliable school workspace connecting students, parents, teachers, st
 - [ ] Teacher/staff permissions match the assigned role.
 - [ ] Parent access is limited to explicitly linked student data.
 - [ ] Core learning and communication flows pass on mobile and desktop.
-- [x] 4.0.0 role, staff-management and private-RPC migrations applied to the configured project.
+- [x] 4.0.0 role, staff-management, private-RPC and performance migrations applied to the configured project.
 - [x] Database permission smoke tests pass for admin and student identities.
+- [x] Added 16 foreign-key indexes and optimized seven RLS policies.
+- [x] Removed superseded duplicate school-profile, staff-directory and school-role policies.
+- [x] Supabase health advisor reports no findings; performance advisor no longer reports missing FK indexes, repeated auth calls or duplicate permissive school policies.
+- [x] All 24 public tables have RLS enabled.
 - [x] Public privileged RPC implementations moved to `private` with invoker wrappers; security advisor no longer reports exposed `SECURITY DEFINER` RPCs.
-- [x] JavaScript syntax workflow added to GitHub Actions.
-- [ ] Leaked-password protection enabled in Supabase Auth settings.
+- [x] JavaScript syntax workflow added to GitHub Actions. The repository has not returned a workflow run or commit status yet, so the syntax check remains unverified.
+- [ ] Leaked-password protection enabled in Supabase Auth settings. Supabase advisor still flags this setting; it must be enabled in the Auth dashboard.
 - [ ] No service-role or secret key is shipped to the browser.
 
 ## Current known setup note
