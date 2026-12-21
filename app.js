@@ -482,7 +482,7 @@
   function closeMobileSidebar(){$('#sidebar').classList.remove('mobile-open');$('#mobile-scrim').classList.remove('visible');}
   let shortcutPrefixAt=0;
   function showKeyboardShortcuts(){
-    modal('Keyboard shortcuts',\`<div class="shortcut-list">
+    modal('Keyboard shortcuts',`<div class="shortcut-list">
       <div><span>Open workspace search</span><kbd>Ctrl K</kbd></div>
       <div><span>Quick search</span><kbd>/</kbd></div>
       <div><span>Show shortcuts</span><kbd>?</kbd></div>
@@ -496,7 +496,7 @@
       <div><span>Go to School Mail</span><kbd>G</kbd> <kbd>L</kbd></div>
       <div><span>Go to Settings</span><kbd>G</kbd> <kbd>S</kbd></div>
       <p class="tiny muted">Shortcuts are paused while you type in an input, editor or text area.</p>
-    </div>\`,{footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
+    </div>`,{footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
   }
   function handleGlobalKeys(event){
     const target=event.target;
