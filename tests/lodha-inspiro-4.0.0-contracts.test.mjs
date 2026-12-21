@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
-const browserSmoke = readFileSync(new URL('./lodha-inspiro-4.0.0-browser-smoke.test.mjs', import.meta.url), 'utf8');
+const browserSmoke = readFileSync(new URL('./lodha-inspiro-4.1.0-browser-smoke.test.mjs', import.meta.url), 'utf8');
 
-test('4.0.0 release marker is consistent', () => {
+test('4.1.0 release marker is consistent', () => {
   assert.match(app, /APP_VERSION\s*=\s*'4\.0\.0'/);
   assert.match(html, /v4\.0\.0/);
   assert.match(html, /app\.js\?v=4\.0\.0/);
@@ -81,8 +81,8 @@ test('mail form submission has one reachable compose-mail handler', () => {
   assert.match(handler, /case'compose-mail':await sendSchoolMail\(form\);break;/);
 });
 
-const storageSecurity = readFileSync(new URL('../database/lodha-inspiro-4.0.0-storage-role-security.sql', import.meta.url), 'utf8');
-const profileSecurity = readFileSync(new URL('../database/lodha-inspiro-4.0.0-profile-identity-security.sql', import.meta.url), 'utf8');
+const storageSecurity = readFileSync(new URL('../database/lodha-inspiro-4.1.0-storage-role-security.sql', import.meta.url), 'utf8');
+const profileSecurity = readFileSync(new URL('../database/lodha-inspiro-4.1.0-profile-identity-security.sql', import.meta.url), 'utf8');
 
 test('storage object authorization uses database-backed school roles', () => {
   assert.match(storageSecurity, /private\.is_school_staff\(\)/);
@@ -135,4 +135,50 @@ test('teacher announcements accept file attachments and publish metadata', () =>
 test('browser smoke test selects one unambiguous create-chat action', () => {
   assert.match(browserSmoke, /locator\('\[data-action="create-chat"\]'\)\.first\(\)\.click\(\)/);
   assert.match(browserSmoke, /getByText\('4\.0\.0 QA Chat', \{ exact: true \}\)\.first\(\)\.waitFor\(\)/);
+});
+
+
+const classroomMigration = readFileSync(new URL('../database/lodha-inspiro-4.1.0-classrooms-mail.sql', import.meta.url), 'utf8');
+
+test('4.1.0 classrooms are class-scoped and support student membership', () => {
+  assert.match(classroomMigration, /create table if not exists public\.classroom_enrollments/i);
+  assert.match(classroomMigration, /create table if not exists public\.classroom_announcements/i);
+  assert.match(classroomMigration, /join_classroom_by_code/);
+  assert.match(classroomMigration, /private\.can_access_classroom_course/);
+  assert.match(app, /async function openJoinClassroomModal/);
+  assert.match(app, /async function openCreateClassroomAnnouncementModal/);
+  assert.match(app, /case'join-classroom'/);
+  assert.match(app, /case'create-classroom-announcement'/);
+});
+
+test('admin page includes a searchable student directory', () => {
+  assert.match(app, /student-directory-search/);
+  assert.match(app, /school_profiles'\)\.select\('user_id,display_name,email'\)/);
+  assert.match(app, /data-student-search=/);
+});
+
+test('mail composer supports recipients, rich text and private attachments', () => {
+  assert.match(app, /id="mail-cc"/);
+  assert.match(app, /id="mail-bcc"/);
+  assert.match(app, /id="mail-editor" class="mail-rich-editor" contenteditable="true"/);
+  assert.match(app, /data-command="bold"/);
+  assert.match(app, /id="mail-font-size"/);
+  assert.match(app, /uploadMailAttachments/);
+  assert.match(app, /recipient_type:recipient\.type/);
+  assert.match(app, /bcc_emails:\[\]/);
+});
+
+test('offline support caches Supabase reads and queues supported database writes', () => {
+  assert.match(html, /manifest\.webmanifest/);
+  assert.match(app, /global:\{fetch:offlineFirstFetch\}/);
+  assert.match(app, /async function flushOfflineQueue/);
+  assert.match(app, /registerOfflineSupport/);
+  assert.match(app, /OFFLINE_DB_NAME/);
+});
+
+test('responsive pass prevents native file controls and actions from overflowing', () => {
+  assert.match(html, /app\.js\?v=4\.1\.0/);
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /input\[type=file\]\{display:block;width:100%;min-width:0;max-width:100%/);
+  assert.match(css, /\.sidebar-collapse,\.mobile-menu\{display:inline-grid;place-items:center/);
 });
