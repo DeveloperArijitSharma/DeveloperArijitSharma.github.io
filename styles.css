@@ -612,7 +612,7 @@ body.admin-mode .app-brand-text span{color:var(--brand)}
 :where(*,*::before,*::after){box-sizing:border-box}
 :where(input,textarea,select,button){font:inherit;max-width:100%}
 .form-field,.form-stack,.panel,.panel-body,.page-wrap,.heading-actions,.feature-list-copy{min-width:0;max-width:100%}
-.form-field input,.form-field textarea,.form-field select,.text-input,.textarea-input,.select-input{width:100%;min-width:0;max-width:100%}
+.form-field input:not([type="checkbox"]):not([type="radio"]),.form-field textarea,.form-field select,.text-input:not([type="checkbox"]):not([type="radio"]),.textarea-input,.select-input{width:100%;min-width:0;max-width:100%}
 .form-field label,.hint,.tiny,.button,.nav-label,.breadcrumb strong{overflow-wrap:anywhere}
 .button{min-width:0;white-space:normal;line-height:1.25;text-align:center}
 .button svg{flex:0 0 auto}
@@ -831,4 +831,84 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
   .notice-row .text-button{margin-top:8px}
   .family-link-panel > .family-panel-body{padding:14px 14px 16px}
   .family-link-panel > .panel-header{padding:14px}
+}
+
+
+/* 4.1.0 responsive audit repair: preserve native checkbox and radio sizing. */
+input[type="checkbox"],input[type="radio"]{
+  width:18px!important;
+  min-width:18px!important;
+  max-width:18px!important;
+  height:18px!important;
+  min-height:18px!important;
+  margin:0;
+  padding:0;
+  flex:0 0 18px;
+  accent-color:var(--brand);
+}
+.alarm-days label{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+}
+.alarm-days input[type="checkbox"]{
+  position:absolute!important;
+  z-index:1;
+  width:1px!important;
+  min-width:1px!important;
+  max-width:1px!important;
+  height:1px!important;
+  min-height:1px!important;
+  margin:-1px!important;
+  padding:0!important;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+  opacity:0;
+}
+.alarm-days input[type="checkbox"]:focus-visible+span{
+  outline:2px solid var(--brand);
+  outline-offset:2px;
+}
+.alarm-switch input[type="checkbox"]{
+  width:0!important;
+  min-width:0!important;
+  max-width:0!important;
+  height:0!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:0!important;
+  flex:0 0 0!important;
+}
+.family-link-panel>.family-panel-body{
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  padding:16px!important;
+}
+.family-link-panel .family-panel-body>.form-stack{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+}
+.family-linked-body{
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  padding:16px!important;
+}
+.family-student-grid>.empty-state{
+  grid-column:1/-1;
+  width:100%;
+  min-width:0;
+  padding:30px 18px;
+}
+@media(max-width:580px){
+  .family-link-panel>.family-panel-body,.family-linked-body{padding:14px!important}
+  .family-student-grid>.empty-state{padding:24px 14px}
 }
