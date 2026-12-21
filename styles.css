@@ -930,3 +930,24 @@ input[type="checkbox"],input[type="radio"]{
   clip-path:inset(50%);
   white-space:nowrap;
 }
+
+
+/* Hidden upload controls must never retain the full-width file-input footprint. */
+.visually-hidden-input{
+  position:absolute!important;
+  width:1px!important;
+  min-width:1px!important;
+  max-width:1px!important;
+  height:1px!important;
+  min-height:1px!important;
+  max-height:1px!important;
+  margin:-1px!important;
+  padding:0!important;
+  overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;
+  clip-path:inset(50%)!important;
+  white-space:nowrap!important;
+  border:0!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
