@@ -158,17 +158,11 @@
     $('#connection-dot').style.background='var(--brand)';
     $('#connection-action').textContent='Profile';
   }
-  function showShell(){
-    $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');
-    schoolRole='student';
-    updateUserChrome();
-    if(isLive()){
-      const activeUserId=userId();
-      getSchoolRole().then(()=>{
-        if(isLive()&&userId()===activeUserId)updateUserChrome();
-      }).catch(error=>console.warn('School role refresh:',error));
-    }
-    renderPage();
+  async function showShell(){
+    $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');schoolRole='student';
+    if(isLive()){try{await getSchoolRole();}catch(error){console.warn('School role lookup:',error);schoolRole='student';}}
+    if(schoolRole!=='admin'&&currentPage==='admin')currentPage='overview';
+    updateUserChrome();updateWorkspaceNavigation();await renderPage();
   }
   function showAuth(){
     schoolRole='student';
@@ -422,15 +416,37 @@
   }
   async function getSchoolRole(){
     if(!isLive())return 'student';
-    const {data:authData,error:authError}=await supa.auth.getUser();
-    if(authError)throw authError;
-    if(!authData?.user)throw new Error('Your live Supabase session is missing. Sign out and sign in again.');
-    session={...session,user:authData.user};
-    const {data,error}=await supa.from('school_user_roles').select('role').eq('user_id',authData.user.id).maybeSingle();
-    if(error)throw error;
-    schoolRole=data?.role||'student';
-    $('#workspace-mode-label').textContent=schoolRole==='admin'?'School administrator':schoolRole!=='student'?'School staff':'Student workspace';
-    return schoolRole;
+    const activeUserId=session?.user?.id;if(!activeUserId)throw new Error('Your live Supabase session is missing. Sign out and sign in again.');
+    const {data,error}=await supa.from('school_user_roles').select('role').eq('user_id',activeUserId).maybeSingle();
+    if(error)throw error;schoolRole=data?.role||'student';return schoolRole;
+  }
+  function updateWorkspaceNavigation(){
+    const admin=schoolRole==='admin';document.body.classList.toggle('admin-mode',admin);
+    const caption=$('.app-brand-text span');if(caption)caption.textContent=admin?'SCHOOL ADMINISTRATION':'STUDENT WORKSPACE';
+    const workspace=$('.workspace-meta strong');if(workspace)workspace.textContent=admin?'School Control Center':'Inspiro Workspace';
+    const labels={overview:admin?'Admin dashboard':'Overview',admin:admin?'School management':'School admin',announcements:'Announcements',settings:admin?'Admin settings':'Settings'};
+    $$('.nav-item').forEach(item=>{const label=$('.nav-label',item);if(label&&labels[item.dataset.page])label.textContent=labels[item.dataset.page];});
+    const mode=$('#workspace-mode-label');if(mode)mode.textContent=admin?'School administrator':schoolRole!=='student'?'School staff':'Student workspace';
+  }
+  async function renderAdminDashboard(root){
+    if(!isLive()){root.innerHTML='<div class="page-wrap">'+pageHeading('School Control Center','Sign in with a verified school administrator account to continue.')+'<div class="key-warning">Demo mode cannot access school administration.</div></div>';return;}
+    try{
+      const [staff,notices,courses]=await Promise.all([
+        supa.from('school_staff_directory').select('user_id',{count:'exact',head:true}),
+        supa.from('school_announcements').select('id,title,created_at,attachment_name').order('created_at',{ascending:false}).limit(5),
+        supa.from('classroom_courses').select('id',{count:'exact',head:true})
+      ]);
+      if(staff.error)throw staff.error;if(notices.error)throw notices.error;if(courses.error)throw courses.error;
+      const recent=(notices.data||[]).map(n=>'<div class="admin-recent-row"><strong>'+esc(n.title)+'</strong><small>'+esc(fmtDate(n.created_at))+(n.attachment_name?' · 📎 '+esc(n.attachment_name):'')+'</small></div>').join('')||'<p class="muted small">No announcements have been published yet.</p>';
+      root.innerHTML='<div class="page-wrap admin-dashboard-page">'+pageHeading('School Control Center','Manage school operations, staff access and official communications.','<button class="button button-secondary button-small" data-action="refresh-school-access">'+icon('refresh')+' Refresh data</button>')+
+      '<section class="admin-welcome-panel"><div><span class="eyebrow">LODHA INSPIRO · ADMINISTRATION</span><h2>Welcome, '+esc(userName())+'</h2><p>School-wide controls and announcements are ready.</p></div><span class="admin-welcome-icon">'+icon('shield-check')+'</span></section>'+
+      '<div class="admin-metric-grid"><article class="panel admin-metric"><span>School staff</span><strong>'+(staff.count||0)+'</strong><small>Registered staff profiles</small></article><article class="panel admin-metric"><span>Announcements</span><strong>'+(notices.data||[]).length+'</strong><small>Latest published notices</small></article><article class="panel admin-metric"><span>Courses</span><strong>'+(courses.count||0)+'</strong><small>School learning courses</small></article></div>'+
+      '<div class="grid grid-2 admin-dashboard-grid"><section class="panel"><div class="panel-header"><div><div class="panel-title">Administration tools</div><div class="panel-subtitle">Manage the school workspace</div></div></div><div class="admin-tool-list">'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="admin"><span>'+icon('users')+'</span><div><strong>Staff and permissions</strong><small>Assign teacher, staff and administrator roles</small></div>'+icon('arrow-up-right')+'</button>'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="admin"><span>'+icon('megaphone')+'</span><div><strong>Publish an announcement</strong><small>Share a notice with a file attachment</small></div>'+icon('arrow-up-right')+'</button>'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="announcements"><span>'+icon('file-text')+'</span><div><strong>Announcement archive</strong><small>Review notices and teacher-shared files</small></div>'+icon('arrow-up-right')+'</button>'+
+      '</div></section><section class="panel"><div class="panel-header"><div><div class="panel-title">Recent announcements</div><div class="panel-subtitle">Latest school communications</div></div><button class="text-button" data-action="navigate-page" data-page="announcements">View all ↗</button></div><div class="admin-recent-list">'+recent+'</div></section></div><div class="admin-footer-note">Signed in as '+esc(userEmail())+' · Verified school administrator</div></div>';
+    }catch(error){root.innerHTML='<div class="page-wrap">'+pageHeading('School Control Center','School administration workspace')+'<div class="key-warning">'+esc(error.message||'The dashboard could not load.')+'</div><button class="button button-secondary" data-action="refresh-school-access">Retry</button></div>';}
   }
   async function renderAdmin(root){
     let role='student',staff=[],announcements=[],problem='';
@@ -456,12 +472,12 @@
     const isAdmin=role==='admin';
     const refreshButton=isLive()?'<button class="button button-secondary button-small" data-action="refresh-school-access">'+icon('refresh')+' Refresh access</button>':'';
     const staffRows=staff.map(person=>'<div class="feature-list-row"><span class="feature-list-icon">'+icon('user')+'</span><span class="feature-list-copy"><strong>'+esc(person.display_name)+'</strong><small>'+esc(person.role_title||'School staff')+' · '+esc((person.subjects||[]).join(', '))+'</small></span></div>').join('')||'<p class="muted small">No staff profiles listed yet.</p>';
-    const noticeRows=announcements.map(notice=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(notice.title)+'</strong><small>'+esc(notice.body)+'</small><time>'+esc(fmtDate(notice.created_at))+'</time></span></div>').join('')||'<p class="muted small">No school notices have been published.</p>';
+    const noticeRows=announcements.map(notice=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(notice.title)+'</strong><small>'+esc(notice.body)+'</small><time>'+esc(fmtDate(notice.created_at))+'</time>'+(notice.attachment_name?'<small class="announcement-attachment">📎 '+esc(notice.attachment_name)+'</small>':'')+'</span></div>').join('')||'<p class="muted small">No school notices have been published.</p>';
     root.innerHTML='<div class="page-wrap">'+
       pageHeading('School administration','School staff directory, role-based access and school-wide notices.',refreshButton)+
       (problem?'<div class="key-warning">'+(isLive()?'School administration could not verify your account: ':'Demo mode: ')+esc(problem)+'</div>':'')+
       '<section class="panel admin-role-card"><span class="badge '+(canStaff?'success':'')+'">'+esc(role.toUpperCase())+'</span><div><strong>'+(isAdmin?'School administrator access enabled':canStaff?'Staff access enabled':'Student access')+'</strong><p>'+(canStaff?'Your account can access the staff tools allowed by its assigned role.':'Staff and administrator access is assigned by a school administrator. Students cannot grant themselves staff permissions.')+'</p><small class="muted">Signed in as '+esc(userEmail())+'</small></div></section>'+
-      (canStaff?'<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Publish school notice</div><div class="panel-subtitle">Visible to signed-in school accounts.</div></div></div><form data-form="create-school-announcement" class="form-stack"><div class="form-field"><label for="school-notice-title">Title</label><input id="school-notice-title" class="text-input" maxlength="120" required></div><div class="form-field"><label for="school-notice-body">Message</label><textarea id="school-notice-body" class="textarea-input" rows="4" maxlength="3000" required></textarea></div><button class="button button-primary" type="submit">Publish notice</button></form></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Staff directory</div><div class="panel-subtitle">'+staff.length+' listed staff member'+(staff.length===1?'':'s')+'</div></div></div><div class="feature-list">'+staffRows+'</div></section></div><section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Recent school notices</div></div></div><div class="feature-list">'+noticeRows+'</div></section>':'<section class="panel feature-form-panel"><h3>Request staff access</h3><p class="muted">Ask your school administrator to add your account to the staff directory and assign a teacher or staff role. The role is enforced by database policies, not by this page.</p></section>')+
+      (canStaff?'<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Publish school notice</div><div class="panel-subtitle">Visible to signed-in school accounts.</div></div></div><form data-form="create-school-announcement" class="form-stack"><div class="form-field"><label for="school-notice-title">Title</label><input id="school-notice-title" class="text-input" maxlength="120" required></div><div class="form-field"><label for="school-notice-body">Message</label><textarea id="school-notice-body" class="textarea-input" rows="4" maxlength="3000" required></textarea></div><div class="form-field"><label for="school-notice-file">Attach a file (optional)</label><input id="school-notice-file" class="text-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp"><span class="hint">PDF, Office documents, text or images · maximum 20 MB.</span></div><button class="button button-primary" type="submit">Publish notice</button></form></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Staff directory</div><div class="panel-subtitle">'+staff.length+' listed staff member'+(staff.length===1?'':'s')+'</div></div></div><div class="feature-list">'+staffRows+'</div></section></div><section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Recent school notices</div></div></div><div class="feature-list">'+noticeRows+'</div></section>':'<section class="panel feature-form-panel"><h3>Request staff access</h3><p class="muted">Ask your school administrator to add your account to the staff directory and assign a teacher or staff role. The role is enforced by database policies, not by this page.</p></section>')+
       (isAdmin?'<section class="panel feature-form-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Manage school access</div><div class="panel-subtitle">Assign or update a registered account in one secure database transaction.</div></div></div><form data-form="add-school-staff" class="form-stack"><div class="form-row"><div class="form-field"><label for="staff-email">Registered account email</label><input id="staff-email" class="text-input" type="email" autocomplete="off" required></div><div class="form-field"><label for="staff-role">Access role</label><select id="staff-role" class="select-input"><option value="teacher">Teacher</option><option value="coordinator">Coordinator</option><option value="librarian">Librarian</option><option value="counselor">Counsellor</option><option value="office">Office staff</option><option value="staff">Other staff</option><option value="admin">Administrator</option></select></div></div><div class="form-row"><div class="form-field"><label for="staff-title">Role title</label><input id="staff-title" class="text-input" maxlength="120" placeholder="e.g. Science teacher" required></div><div class="form-field"><label for="staff-subjects">Subjects or responsibility</label><input id="staff-subjects" class="text-input" placeholder="Biology, Library, Attendance"></div></div><button class="button button-primary" type="submit">Save school access</button></form></section>':'')+'</div>';
   }
   let callPeer=null,callChannel=null,callLocalStream=null,callRoom=null,callInitiator=false,callOfferSent=false,callPendingCandidates=[];
@@ -718,7 +734,7 @@
   async function renderPage(){
     const root=$('#page-content');root.innerHTML=`<section class="page-loading">${supabaseLoader()}<span>Loading workspace</span></section>`;
     try{
-      switch(currentPage){case'overview':await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
+      switch(currentPage){case'overview':if(schoolRole==='admin')await renderAdminDashboard(root);else await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
     }catch(error){console.error(error);root.innerHTML=`<div class="page-wrap"><div class="page-heading"><div><h1>Something needs attention</h1><p>${esc(error.message||'The page could not load.')}</p></div><button class="button button-secondary" data-action="refresh-page">${icon('refresh')} Retry</button></div></div>`;}
   }
 
@@ -1322,6 +1338,12 @@
     chatFilter=type;await renderPage();toast('Conversation created.');
   }
 
+  async function createAnnouncementAttachmentLink(announcement){
+    if(!isLive()||!announcement?.attachment_path)return '';
+    const {data,error}=await supa.storage.from('file-manager').createSignedUrl(announcement.attachment_path,300);
+    if(error){console.warn('Announcement attachment link:',error);return '<div class="announcement-file unavailable">📎 '+esc(announcement.attachment_name||'Attached file')+' · unavailable</div>';}
+    return '<a class="announcement-file" href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">'+icon('file')+'<span><strong>'+esc(announcement.attachment_name||'Open attachment')+'</strong><small>'+esc(fmtBytes(announcement.attachment_size_bytes||0))+' · Open file</small></span>'+icon('arrow-up-right')+'</a>';
+  }
   async function renderAnnouncements(root){
     let rows=local.announcements||[],errorText='';
     if(isLive()){
@@ -1329,16 +1351,17 @@
       const legacy=await supa.from('announcements').select('*').order('created_at',{ascending:false});
       if(!legacy.error)rows=(legacy.data||[]).map(a=>({title:a.title||a.heading||'Announcement',body:a.body||a.message||a.description||'',created_at:a.created_at}));
       const school=await supa.from('school_announcements').select('*').order('created_at',{ascending:false});
-      if(!school.error)rows=rows.concat((school.data||[]).map(a=>({title:a.title,body:a.body,created_at:a.created_at})));
+      if(!school.error)rows=rows.concat((school.data||[]).map(a=>({title:a.title,body:a.body,created_at:a.created_at,attachment_path:a.attachment_path,attachment_name:a.attachment_name,attachment_mime_type:a.attachment_mime_type,attachment_size_bytes:a.attachment_size_bytes})));
       if(legacy.error&&school.error)errorText=legacy.error.message+'; '+school.error.message;
       rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     }
     const releaseNotes=[{title:'Lodha Inspiro 4.0.0 is now available',body:'This release packages server-enforced school roles, private authorization helpers, consolidated row-level security policies and hardened database function search paths.',created_at:'2026-12-21T08:00:00.000Z'},{title:'Role-based school access',body:'School roles are stored in the database, not editable profile metadata. Admins manage staff roles and school announcements through database-enforced permissions.',created_at:'2026-12-21T08:05:00.000Z'},{title:'Database security hardening',body:'The 4.0.0 security migrations move internal authorization helpers into a private schema and pin search paths on trigger routines.',created_at:'2026-12-21T08:10:00.000Z'}];
     rows=[...releaseNotes.map(x=>({...x,source:'release'})),...rows];
     rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
-    root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
+    const attachmentLinks=await Promise.all(rows.map(a=>createAnnouncementAttachmentLink(a)));
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices, teacher-shared files and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
       (errorText?'<div class="key-warning" style="margin-bottom:14px">Could not load announcements: '+esc(errorText)+'. Apply the v3 feature migration for school notices.</div>':'')+
-      '<div class="grid grid-2">'+rows.map(a=>'<article class="panel" style="padding:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="badge info">SCHOOL UPDATE</span><span class="tiny muted">'+fmtDate(a.created_at)+'</span></div><h3 style="font:650 14px Manrope;margin:15px 0 8px">'+esc(a.title||'Announcement')+'</h3><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">'+esc(a.body||'')+'</p></article>').join('')+'</div>'+
+      '<div class="grid grid-2">'+rows.map((a,i)=>'<article class="panel announcement-card" style="padding:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="badge info">SCHOOL UPDATE</span><span class="tiny muted">'+fmtDate(a.created_at)+'</span></div><h3 style="font:650 14px Manrope;margin:15px 0 8px">'+esc(a.title||'Announcement')+'</h3><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">'+esc(a.body||'')+'</p>'+(attachmentLinks[i]||'')+'</article>').join('')+'</div>'+
       (rows.length?'<div class="tiny muted" style="margin-top:16px">Showing announcements visible to your account.</div>':emptyState('megaphone','No announcements yet','School notices will appear here when they are published.'))+'</div>';
   }
 
@@ -1572,7 +1595,23 @@
         case'submit-mock-test':await submitMockTest(form);break;
         case'join-call':await joinCallRoom($('#call-code').value);break;
         case'accept-parent-invite':{if(!isLive())throw new Error('Parent linking requires a connected Supabase account.');const code=$('#parent-invite-code').value.trim();const {error}=await supa.rpc('accept_parent_invite',{p_code:code});if(error)throw error;toast('Parent and student accounts are now linked.');await renderPage();break;}
-        case'create-school-announcement':{if(!isLive())throw new Error('School notices require a staff account.');const {error}=await supa.from('school_announcements').insert({title:$('#school-notice-title').value.trim(),body:$('#school-notice-body').value.trim(),created_by:userId()});if(error)throw error;toast('School notice published.');await renderPage();break;}
+        case'create-school-announcement':{
+           if(!isLive())throw new Error('School notices require a signed-in staff account.');
+           const role=await getSchoolRole();if(!['admin','teacher','staff','coordinator','counselor','librarian','office'].includes(role))throw new Error('Only school staff can publish announcements.');
+           const title=$('#school-notice-title').value.trim(),body=$('#school-notice-body').value.trim(),file=$('#school-notice-file')?.files?.[0]||null;
+           if(!title||!body)throw new Error('Enter an announcement title and message.');
+           if(file&&file.size>20*1024*1024)throw new Error('The announcement attachment must be 20 MB or smaller.');
+           let attachment=null;
+           if(file){
+             if(!/\.(pdf|doc|docx|ppt|pptx|xls|xlsx|txt|png|jpe?g|webp)$/i.test(file.name))throw new Error('Choose a PDF, Office document, text file or image.');
+             const path='school/announcements/'+userId()+'/'+uid()+'_'+safeFileName(file.name);
+             const {error:uploadError}=await supa.storage.from('file-manager').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(uploadError)throw uploadError;
+             attachment={attachment_path:path,attachment_name:file.name,attachment_mime_type:file.type||'application/octet-stream',attachment_size_bytes:file.size};
+           }
+           const {error}=await supa.from('school_announcements').insert({title,body,created_by:userId(),...(attachment||{})});
+           if(error){if(attachment)await supa.storage.from('file-manager').remove([attachment.attachment_path]);throw error;}
+           toast(file?'Announcement and file published.':'School notice published.');await renderPage();break;
+         }
         case'add-school-staff':{if(!isLive())throw new Error('School access management requires a signed-in administrator.');const activeRole=await getSchoolRole();if(activeRole!=='admin')throw new Error('Only a school administrator can manage staff.');const email=$('#staff-email').value.trim().toLowerCase();const accessRole=$('#staff-role').value;const roleTitle=$('#staff-title').value.trim();const subjects=$('#staff-subjects').value.split(',').map(x=>x.trim()).filter(Boolean);const {data,error}=await supa.rpc('admin_upsert_school_staff',{p_email:email,p_role:accessRole,p_role_title:roleTitle,p_subjects:subjects});if(error)throw error;toast('School access saved for '+email+'.');await renderPage();break;}
         case'settings-profile':{
           const name=$('#profile-display-name').value.trim();if(!name)throw new Error('Enter a display name.');
