@@ -248,7 +248,25 @@ test('stylesheet and application assets bust the previous service-worker cache',
   assert.match(html, /styles\.css\?v=4\.1\.0-layout2/);
   assert.match(html, /app\.js\?v=4\.1\.0-layout2/);
   const serviceWorker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(serviceWorker, /lodha-inspiro-shell-v410-layout2/);
+  assert.match(serviceWorker, /lodha-inspiro-shell-v410-layout3/);
   assert.match(serviceWorker, /styles\.css\?v=4\.1\.0-layout2/);
   assert.match(serviceWorker, /app\.js\?v=4\.1\.0-layout2/);
+});
+
+
+test('parent overview body cards always have explicit inner padding and cache-busted assets', () => {
+  const cssText = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(cssText, /\.family-link-panel>\.family-panel-body\{[^}]*padding:16px!important/s);
+  assert.match(cssText, /\.family-linked-body\{[^}]*padding:16px!important/s);
+  assert.match(html, /styles\.css\?v=4\.1\.0-layout3/);
+  assert.match(html, /app\.js\?v=4\.1\.0-layout3/);
+  const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(worker, /lodha-inspiro-shell-v410-layout3/);
+});
+
+test('form checkboxes do not inherit full-width text-field sizing', () => {
+  const cssText = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(cssText, /input\[type="checkbox"\],input\[type="radio"\]\{[^}]*width:18px!important/s);
+  assert.match(cssText, /\.alarm-days input\[type="checkbox"\]\{[^}]*width:1px!important/s);
+  assert.match(cssText, /\.alarm-switch input\[type="checkbox"\]\{[^}]*width:0!important/s);
 });
