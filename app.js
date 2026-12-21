@@ -151,7 +151,7 @@
     $('#profile-name').textContent=name;$('#profile-email').textContent=email;
     paintAvatar($('#profile-avatar'),name);paintAvatar($('#topbar-avatar'),name);
     $('#workspace-mode-label').textContent='Student workspace';
-    $('#environment-tag').textContent='v3.0.0';$('#environment-tag').classList.add('live');
+    $('#environment-tag').textContent='v3.0.2';$('#environment-tag').classList.add('live');
     $('#connection-label').textContent='Workspace ready';
     $('#connection-detail').textContent=isLive()?'Your learning space is synced.':'Your learning space is saved on this device.';
     $('#connection-dot').style.background='var(--brand)';
@@ -725,9 +725,9 @@
     const unread=mail.filter(x=>!x.read_at).length;
     const activeAlarms=alarms.filter(x=>x.enabled);
     const releaseNotes=[
-      {title:'Lodha Inspiro 3.0 is here',body:'A refreshed workspace with a more compact planner, responsive layouts and clearer navigation.',tag:'PRODUCT UPDATE'},
-      {title:'AI study tools are together',body:'Open Inspiro AI, study generators and mock tests from one place.',tag:'NEW TOOLS'},
-      {title:'Messages now includes Calls',body:'Switch between conversations and audio/video calls without a separate navigation item.',tag:'COMMUNICATION'}
+      {title:'Lodha Inspiro 3.0.2 is here',body:'Two major updates: automatic AI provider failover and a more reliable Inspiro AI experience.',tag:'VERSION 3.0.2'},
+      {title:'Automatic AI provider switching',body:'When Groq hits a quota or rate limit, Inspiro can automatically switch to your configured Gemini backup, and vice versa.',tag:'AI RELIABILITY'},
+      {title:'Improved AI provider controls',body:'Configure both provider keys and enable or disable automatic fallback in AI assistant settings.',tag:'AI SETTINGS'}
     ];
     const noticeHtml=(notices.length?notices.slice(0,3).map(n=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body||'')+'</p><small>'+fmtDate(n.created_at)+'</small></div></article>').join(''):releaseNotes.map(n=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body)+'</p><small>'+esc(n.tag)+'</small></div></article>').join(''));
     root.innerHTML='<div class="page-wrap">'+
@@ -1232,7 +1232,7 @@
       if(legacy.error&&school.error)errorText=legacy.error.message+'; '+school.error.message;
       rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     }
-    const releaseNotes=[{title:'Lodha Inspiro 3.0 is now available',body:'The workspace now includes a compact planner, updated navigation, a clearer overview and mobile layout refinements.',created_at:'2026-12-20T08:00:00.000Z'},{title:'AI study tools have a new home',body:'Inspiro AI, study generators and AI mock tests are grouped together under AI study tools.',created_at:'2026-12-20T08:05:00.000Z'},{title:'Messages and Calls are connected',body:'Use the tabs inside Messages to switch between text conversations and audio/video calls.',created_at:'2026-12-20T08:10:00.000Z'}];
+    const releaseNotes=[{title:'Lodha Inspiro 3.0.2 is now available',body:'This release adds automatic AI provider failover between Groq and Gemini when the active provider reaches quota or rate limits.',created_at:'2026-12-21T08:00:00.000Z'},{title:'Automatic AI backup switching',body:'Configure both Groq and Gemini keys to let Inspiro switch providers automatically after a quota or rate-limit response. You can disable fallback in AI assistant settings.',created_at:'2026-12-21T08:05:00.000Z'},{title:'AI provider settings improved',body:'Choose your preferred provider and manage automatic fallback from Settings → AI assistant.',created_at:'2026-12-21T08:10:00.000Z'}];
     rows=[...releaseNotes.map(x=>({...x,source:'release'})),...rows];
     rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
