@@ -636,21 +636,29 @@
   async function renderAdminDashboard(root){
     if(!isLive()){root.innerHTML='<div class="page-wrap">'+pageHeading('School Control Center','Sign in with a verified school administrator account to continue.')+'<div class="key-warning">Demo mode cannot access school administration.</div></div>';return;}
     try{
-      const [staff,notices,courses]=await Promise.all([
+      const [staff,notices,courses,profiles,roles,enrollments]=await Promise.all([
         supa.from('school_staff_directory').select('user_id',{count:'exact',head:true}),
         supa.from('school_announcements').select('id,title,created_at,attachment_name').order('created_at',{ascending:false}).limit(5),
-        supa.from('classroom_courses').select('id',{count:'exact',head:true})
+        supa.from('classroom_courses').select('id',{count:'exact',head:true}),
+        supa.from('school_profiles').select('user_id'),
+        supa.from('school_user_roles').select('user_id,role'),
+        supa.from('classroom_enrollments').select('id',{count:'exact',head:true})
       ]);
-      if(staff.error)throw staff.error;if(notices.error)throw notices.error;if(courses.error)throw courses.error;
+      for(const result of [staff,notices,courses,profiles,roles,enrollments])if(result.error)throw result.error;
+      const roleMap=new Map((roles.data||[]).map(row=>[row.user_id,row.role]));
+      const studentCount=(profiles.data||[]).filter(row=>!roleMap.has(row.user_id)||roleMap.get(row.user_id)==='student').length;
       const recent=(notices.data||[]).map(n=>'<div class="admin-recent-row"><strong>'+esc(n.title)+'</strong><small>'+esc(fmtDate(n.created_at))+(n.attachment_name?' · 📎 '+esc(n.attachment_name):'')+'</small></div>').join('')||'<p class="muted small">No announcements have been published yet.</p>';
-      root.innerHTML='<div class="page-wrap admin-dashboard-page">'+pageHeading('School Control Center','Manage school operations, staff access and official communications.','<button class="button button-secondary button-small" data-action="refresh-school-access">'+icon('refresh')+' Refresh data</button>')+
+      root.innerHTML='<div class="page-wrap admin-dashboard-page">'+pageHeading('School Control Center','Manage school operations, staff, student records, classrooms and communications.','<button class="button button-secondary button-small" data-action="refresh-school-access">'+icon('refresh')+' Refresh data</button>')+
       '<section class="admin-welcome-panel"><div><span class="eyebrow">LODHA INSPIRO · ADMINISTRATION</span><h2>Welcome, '+esc(userName())+'</h2><p>School-wide controls and announcements are ready.</p></div><span class="admin-welcome-icon">'+icon('shield-check')+'</span></section>'+
-      '<div class="admin-metric-grid"><article class="panel admin-metric"><span>School staff</span><strong>'+(staff.count||0)+'</strong><small>Registered staff profiles</small></article><article class="panel admin-metric"><span>Announcements</span><strong>'+(notices.data||[]).length+'</strong><small>Latest published notices</small></article><article class="panel admin-metric"><span>Courses</span><strong>'+(courses.count||0)+'</strong><small>School learning courses</small></article></div>'+
+      '<div class="admin-metric-grid"><article class="panel admin-metric"><span>School staff</span><strong>'+(staff.count||0)+'</strong><small>Registered staff profiles</small></article><article class="panel admin-metric"><span>Students</span><strong>'+studentCount+'</strong><small>Registered student accounts</small></article><article class="panel admin-metric"><span>Announcements</span><strong>'+(notices.data||[]).length+'</strong><small>Latest published notices</small></article><article class="panel admin-metric"><span>Classrooms</span><strong>'+(courses.count||0)+'</strong><small>'+(enrollments.count||0)+' student memberships</small></article></div>'+
       '<div class="grid grid-2 admin-dashboard-grid"><section class="panel"><div class="panel-header"><div><div class="panel-title">Administration tools</div><div class="panel-subtitle">Manage the school workspace</div></div></div><div class="admin-tool-list">'+
       '<button class="admin-tool" data-action="navigate-page" data-page="admin"><span>'+icon('users')+'</span><div><strong>Staff and permissions</strong><small>Assign teacher, staff and administrator roles</small></div>'+icon('arrow-up-right')+'</button>'+
-      '<button class="admin-tool" data-action="navigate-page" data-page="admin"><span>'+icon('megaphone')+'</span><div><strong>Publish an announcement</strong><small>Share a notice with a file attachment</small></div>'+icon('arrow-up-right')+'</button>'+
-      '<button class="admin-tool" data-action="navigate-page" data-page="announcements"><span>'+icon('file-text')+'</span><div><strong>Announcement archive</strong><small>Review notices and teacher-shared files</small></div>'+icon('arrow-up-right')+'</button>'+
-      '</div></section><section class="panel"><div class="panel-header"><div><div class="panel-title">Recent announcements</div><div class="panel-subtitle">Latest school communications</div></div><button class="text-button" data-action="navigate-page" data-page="announcements">View all ↗</button></div><div class="admin-recent-list">'+recent+'</div></section></div><div class="admin-footer-note">Signed in as '+esc(userEmail())+' · Verified school administrator</div></div>';
+      '<button class="admin-tool" data-action="navigate-page" data-page="admin"><span>'+icon('search')+'</span><div><strong>Student directory</strong><small>Search student accounts by name, email or ID</small></div>'+icon('arrow-up-right')+'</button>'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="classwork"><span>'+icon('graduation-cap')+'</span><div><strong>Classrooms and rosters</strong><small>Review class groups, membership and announcements</small></div>'+icon('arrow-up-right')+'</button>'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="admin"><span>'+icon('megaphone')+'</span><div><strong>Publish a school announcement</strong><small>Share a notice with a file attachment</small></div>'+icon('arrow-up-right')+'</button>'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="announcements"><span>'+icon('file-text')+'</span><div><strong>Announcement archive</strong><small>Review official school notices and attached files</small></div>'+icon('arrow-up-right')+'</button>'+
+      '<button class="admin-tool" data-action="navigate-page" data-page="mail"><span>'+icon('mail')+'</span><div><strong>School Mail</strong><small>Review official in-app communication</small></div>'+icon('arrow-up-right')+'</button>'+
+      '</div></section><section class="panel"><div class="panel-header"><div><div class="panel-title">Recent school announcements</div><div class="panel-subtitle">Latest school communications</div></div><button class="text-button" data-action="navigate-page" data-page="announcements">View all ↗</button></div><div class="admin-recent-list">'+recent+'</div></section></div><div class="admin-footer-note">Signed in as '+esc(userEmail())+' · Verified school administrator</div></div>';
     }catch(error){root.innerHTML='<div class="page-wrap">'+pageHeading('School Control Center','School administration workspace')+'<div class="key-warning">'+esc(error.message||'The dashboard could not load.')+'</div><button class="button button-secondary" data-action="refresh-school-access">Retry</button></div>';}
   }
   async function renderAdmin(root){
@@ -867,7 +875,7 @@
     return uploaded;
   }
   function renderMailAttachmentLinks(attachments){
-    return (attachments||[]).map((file,index)=>'<div class="mail-attachment-item" data-mail-attachment="'+index+'">'+icon('paperclip')+' '+esc(file.name||'Attachment')+' <span class="muted tiny">'+fmtBytes(file.size||0)+'</span></div>').join('');
+    return (attachments||[]).map((file,index)=>'<div class="mail-attachment-item" data-mail-attachment="'+index+'">'+icon('paperclip')+' '+esc(file.name||'Attachment')+' <span class="muted tiny">'+fmtBytes(file.size||0)+'</span><button type="button" class="text-button" data-action="mail-remove-attachment" data-index="'+index+'">Remove</button></div>').join('');
   }
   function openComposeMail(draft=null,replyTo=null){
     const initial=draft||{};
@@ -1516,7 +1524,7 @@
     }
     const canManage=isLive()&&['teacher','coordinator','admin'].includes(schoolRole);
     const managedCourses=courses.filter(course=>canManage&&(schoolRole==='admin'||course.teacher_id===userId()));
-    const studentCourses=isLive()?courses.filter(course=>enrollments.some(item=>item.course_id===course.id&&item.student_id===userId())):[];
+    const studentCourses=isLive()?courses.filter(course=>enrollments.some(item=>item.course_id===course.id&&item.student_id===userId())):courses;
     const visibleCourses=canManage?managedCourses:studentCourses;
     const visibleCourseIds=new Set(visibleCourses.map(course=>course.id));
     const visibleAssignments=assignments.filter(item=>visibleCourseIds.has(item.course_id));
