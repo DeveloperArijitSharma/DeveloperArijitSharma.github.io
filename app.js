@@ -6,6 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
+  const APP_VERSION = '4.0.0-dev';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -150,8 +151,8 @@
     const name=userName(), email=userEmail();
     $('#profile-name').textContent=name;$('#profile-email').textContent=email;
     paintAvatar($('#profile-avatar'),name);paintAvatar($('#topbar-avatar'),name);
-    $('#workspace-mode-label').textContent='Student workspace';
-    $('#environment-tag').textContent='v3.4.0';$('#environment-tag').classList.add('live');
+    $('#workspace-mode-label').textContent=schoolRole==='admin'?'School administrator':schoolRole!=='student'?'School staff':'Student workspace';
+    $('#environment-tag').textContent='v'+APP_VERSION;$('#environment-tag').classList.add('live');
     $('#connection-label').textContent='Workspace ready';
     $('#connection-detail').textContent=isLive()?'Your learning space is synced.':'Your learning space is saved on this device.';
     $('#connection-dot').style.background='var(--brand)';
@@ -225,11 +226,22 @@
     document.addEventListener('submit',handleForms);
     document.addEventListener('change',handleChanges);
     initSupabase();
-    if(localStorage.getItem('lodha_inspiro_demo')==='1'){
+    if(supa){
+      try{
+        const {data,error}=await supa.auth.getSession();
+        if(error)throw error;
+        if(data?.session){
+          session=data.session;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');showShell();
+        }else if(localStorage.getItem('lodha_inspiro_demo')==='1'){
+          isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};showShell();
+        }else showAuth();
+      }catch(error){
+        console.warn('Session check:',error);
+        $('#auth-connection-note').textContent='Connected to the project endpoint. Sign in to continue.';
+        showAuth();
+      }
+    }else if(localStorage.getItem('lodha_inspiro_demo')==='1'){
       isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};showShell();
-    }else if(supa){
-      try{const {data,error}=await supa.auth.getSession();if(error)throw error;if(data?.session){session=data.session;isDemo=false;showShell();}else showAuth();}
-      catch(error){console.warn('Session check:',error);$('#auth-connection-note').textContent='Connected to the project endpoint. Sign in to continue.';showAuth();}
     }else showAuth();
   }
   async function handleAuthSubmit(event){
@@ -243,7 +255,7 @@
         if(data.session){session=data.session;isDemo=false;showShell();toast('Your account is ready.');}
         else{toast('Account created. Check your email if confirmation is enabled.');setAuthMode(false);}
       }else{
-        const {data,error}=await supa.auth.signInWithPassword({email,password});if(error)throw error;session=data.session;isDemo=false;showShell();toast('Signed in. Cloud sync is on.');
+        const {data,error}=await supa.auth.signInWithPassword({email,password});if(error)throw error;session=data.session;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');showShell();toast('Signed in. Cloud sync is on.');
       }
     }catch(error){toast(error.message||'Authentication failed.','error');}
     finally{btn.disabled=false;btn.innerHTML=authIsSignup?'Create account <span class="button-arrow">↗</span>':'Sign in <span class="button-arrow">↗</span>';}
@@ -397,13 +409,24 @@
     modal('Parent invite code','<div class="form-stack"><p>Share this one-time code privately with your parent or guardian. It expires in 48 hours.</p><div class="invite-code">'+esc(code)+'</div><button class="button button-primary" data-action="copy-text" data-value="'+esc(code)+'">'+icon('copy')+' Copy code</button></div>',{footer:'<button class="button button-secondary" data-action="close-modal">Done</button>'});
   }
   async function getSchoolRole(){
-    if(!isLive())return 'student';const {data,error}=await supa.from('school_user_roles').select('role').eq('user_id',userId()).maybeSingle();if(error)throw error;return data?.role||'student';
+    if(!isLive())return 'student';
+    const {data:authData,error:authError}=await supa.auth.getUser();
+    if(authError)throw authError;
+    if(!authData?.user)throw new Error('Your live Supabase session is missing. Sign out and sign in again.');
+    session={...session,user:authData.user};
+    const {data,error}=await supa.from('school_user_roles').select('role').eq('user_id',authData.user.id).maybeSingle();
+    if(error)throw error;
+    schoolRole=data?.role||'student';
+    $('#workspace-mode-label').textContent=schoolRole==='admin'?'School administrator':schoolRole!=='student'?'School staff':'Student workspace';
+    return schoolRole;
   }
   async function renderAdmin(root){
-    let role='student',staff=[],announcements=[],problem='';if(isLive()){try{role=await getSchoolRole();schoolRole=role;const [s,a]=await Promise.all([supa.from('school_staff_directory').select('user_id,display_name,role_title,subjects').order('display_name'),supa.from('school_announcements').select('*').order('created_at',{ascending:false})]);if(s.error)throw s.error;if(a.error)throw a.error;staff=s.data||[];announcements=a.data||[];}catch(error){problem=error.message;}}
+    let role='student',staff=[],announcements=[],problem='';
+    if(!isLive())problem='This is the local Demo workspace. Demo accounts cannot receive school permissions. Sign out of Demo Mode, then sign in with the school administrator account.';
+    else{try{role=await getSchoolRole();const [s,a]=await Promise.all([supa.from('school_staff_directory').select('user_id,display_name,role_title,subjects').order('display_name'),supa.from('school_announcements').select('*').order('created_at',{ascending:false})]);if(s.error)throw s.error;if(a.error)throw a.error;staff=s.data||[];announcements=a.data||[];}catch(error){problem=error.message;}}
     const canStaff=['admin','teacher','staff','coordinator','counselor','librarian','office'].includes(role),isAdmin=role==='admin';
     root.innerHTML='<div class="page-wrap">'+pageHeading('School administration','School staff directory, role-based access and school-wide notices.')+
-      (problem?'<div class="key-warning">School administration needs the v3 features SQL migration. '+esc(problem)+'</div>':'')+
+      (problem?'<div class="key-warning">'+(isLive()?'School administration could not verify your account: ':'Demo mode: ')+esc(problem)+'</div>':'')+
       '<section class="panel admin-role-card"><span class="badge '+(canStaff?'success':'')+'">'+esc(role.toUpperCase())+'</span><div><strong>'+(canStaff?'Staff access enabled':'Student access')+'</strong><p>'+(canStaff?'Your account can access the staff tools allowed by its assigned role.':'Staff and administrator access is assigned by a school administrator. Students cannot grant themselves staff permissions.')+'</p></div></section>'+
       (canStaff?'<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Publish school notice</div><div class="panel-subtitle">Visible to signed-in school accounts.</div></div></div><form data-form="create-school-announcement" class="form-stack"><div class="form-field"><label for="school-notice-title">Title</label><input id="school-notice-title" class="text-input" maxlength="120" required></div><div class="form-field"><label for="school-notice-body">Message</label><textarea id="school-notice-body" class="textarea-input" rows="4" maxlength="3000" required></textarea></div><button class="button button-primary" type="submit">Publish notice</button></form></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Staff directory</div><div class="panel-subtitle">'+staff.length+' listed staff member'+(staff.length===1?'':'s')+'</div></div></div><div class="feature-list">'+(staff.map(s=>'<div class="feature-list-row"><span class="feature-list-icon">'+icon('user')+'</span><span class="feature-list-copy"><strong>'+esc(s.display_name)+'</strong><small>'+esc(s.role_title||'School staff')+' · '+esc((s.subjects||[]).join(', '))+'</small></span></div>').join('')||'<p class="muted small">No staff profiles listed yet.</p>')+'</div></section></div><section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Recent school notices</div></div></div><div class="feature-list">'+(announcements.map(n=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(n.title)+'</strong><small>'+esc(n.body)+'</small><time>'+esc(fmtDate(n.created_at))+'</time></span></div>').join('')||'<p class="muted small">No school notices have been published.</p>')+'</div></section>':'<section class="panel feature-form-panel"><h3>Request staff access</h3><p class="muted">Ask your school administrator to add your account to the staff directory and assign a teacher or staff role. The role is enforced by database policies, not by this page.</p></section>')+
       (isAdmin?'<section class="panel feature-form-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Add a staff member</div><div class="panel-subtitle">The person must already have registered with this workspace.</div></div></div><form data-form="add-school-staff" class="form-stack"><div class="form-row"><div class="form-field"><label for="staff-email">Registered account email</label><input id="staff-email" class="text-input" type="email" required></div><div class="form-field"><label for="staff-role">Access role</label><select id="staff-role" class="select-input"><option value="teacher">Teacher</option><option value="coordinator">Coordinator</option><option value="librarian">Librarian</option><option value="counselor">Counsellor</option><option value="office">Office staff</option><option value="staff">Other staff</option><option value="admin">Administrator</option></select></div></div><div class="form-row"><div class="form-field"><label for="staff-title">Role title</label><input id="staff-title" class="text-input" placeholder="e.g. Science teacher" required></div><div class="form-field"><label for="staff-subjects">Subjects or responsibility</label><input id="staff-subjects" class="text-input" placeholder="Biology, Library, Attendance"></div></div><button class="button button-primary" type="submit">Add staff member</button></form></section>':'')+'</div>';
