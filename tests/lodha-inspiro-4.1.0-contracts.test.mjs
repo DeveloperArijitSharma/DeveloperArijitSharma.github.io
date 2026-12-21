@@ -182,3 +182,25 @@ test('responsive pass prevents native file controls and actions from overflowing
   assert.match(css, /input\[type=file\]\{display:block;width:100%;min-width:0;max-width:100%/);
   assert.match(css, /\.sidebar-collapse,\.mobile-menu\{display:inline-grid;place-items:center/);
 });
+
+
+test('school announcement archive opens a full detail view and contains no product release notices', () => {
+  assert.match(app, /case'open-announcement'/);
+  assert.match(app, /currentAnnouncementRows/);
+  assert.match(app, /async function renderAnnouncements\(root\)/);
+  assert.doesNotMatch(app, /Lodha Inspiro 4\.0\.0 is now available/);
+  assert.doesNotMatch(app, /const releaseNotes=/);
+});
+
+test('class rosters are available only through membership-checked RPC wrappers', () => {
+  assert.match(classroomMigration, /private\.get_classroom_roster/);
+  assert.match(classroomMigration, /private\.join_classroom_by_code/);
+  assert.match(classroomMigration, /language sql\s+security invoker/i);
+  assert.match(app, /get_classroom_roster/);
+});
+
+test('mobile menus preserve breakpoint visibility while keeping control icons centered', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.sidebar-collapse\{display:none\}\s*\.mobile-menu\{display:inline-grid/);
+  assert.match(css, /place-items:center/);
+});
