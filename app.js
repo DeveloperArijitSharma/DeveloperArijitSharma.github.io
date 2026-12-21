@@ -1547,7 +1547,7 @@
     const courseCards=visibleCourses.map(course=>{
       const members=enrollments.filter(item=>item.course_id===course.id);
       const roster=rosterByCourse[course.id]||[];
-      const studentCount=isLive()?roster.length:studentCount;
+      const studentCount=isLive()?roster.length:members.length;
       const managed=canManage&&(schoolRole==='admin'||course.teacher_id===userId());
       const notices=announcements.filter(item=>item.course_id===course.id);
       const announcementRows=notices.map(notice=>'<article class="classroom-announcement"><div class="classroom-announcement-copy"><strong>'+esc(notice.title)+'</strong><p>'+esc(notice.body)+'</p><small>'+esc(fmtTime(notice.created_at))+'</small>'+(notice.attachment_name?'<div class="classroom-attachment" data-classroom-file="'+esc(notice.attachment_path||'')+'">'+icon('paperclip')+' '+esc(notice.attachment_name)+' · '+fmtBytes(notice.attachment_size_bytes)+'</div>':'')+'</div></article>').join('');
