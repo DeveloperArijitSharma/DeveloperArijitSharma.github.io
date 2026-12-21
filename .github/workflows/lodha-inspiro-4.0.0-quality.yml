@@ -19,12 +19,20 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Validate JavaScript syntax
+      - name: Validate JavaScript syntax and release contracts
         run: |
           node --check app.js
           node --check config.js
           node --test tests/lodha-inspiro-4.0.0-contracts.test.mjs
-      - name: Check release marker and browser-safe configuration
+      - name: Install browser test dependencies
         run: |
-          grep -q "APP_VERSION = '4.0.0-dev'" app.js
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Run browser smoke tests
+        run: node --test tests/lodha-inspiro-4.0.0-browser-smoke.test.mjs
+      - name: Check release marker, browser-safe config and role policy
+        run: |
+          grep -q "APP_VERSION = '4.0.0'" app.js
+          grep -q "app.js?v=4.0.0" index.html
           ! grep -Eiq 'service[_-]?role[[:space:]]*[:=]|sb_secret_[A-Za-z0-9_-]+' config.js
+          ! grep -Eiq "auth\.jwt\(\).*user_metadata" database/lodha-inspiro-4.0.0-storage-role-security.sql
