@@ -654,7 +654,7 @@
     }catch(error){root.innerHTML='<div class="page-wrap">'+pageHeading('School Control Center','School administration workspace')+'<div class="key-warning">'+esc(error.message||'The dashboard could not load.')+'</div><button class="button button-secondary" data-action="refresh-school-access">Retry</button></div>';}
   }
   async function renderAdmin(root){
-    let role='student',staff=[],announcements=[],problem='';
+    let role='student',staff=[],announcements=[],students=[],problem='';
     if(!isLive()){
       problem='This is the local Demo workspace. Demo accounts cannot receive school permissions. Sign out of Demo Mode, then sign in with the school administrator account.';
     }else{
@@ -669,6 +669,16 @@
         if(noticeResult.error)throw noticeResult.error;
         staff=staffResult.data||[];
         announcements=noticeResult.data||[];
+        if(role==='admin'){
+          const [profilesResult,rolesResult]=await Promise.all([
+            supa.from('school_profiles').select('user_id,display_name,email').order('display_name'),
+            supa.from('school_user_roles').select('user_id,role')
+          ]);
+          if(profilesResult.error)throw profilesResult.error;
+          if(rolesResult.error)throw rolesResult.error;
+          const roleByUser=new Map((rolesResult.data||[]).map(item=>[item.user_id,item.role]));
+          students=(profilesResult.data||[]).filter(profile=>!roleByUser.has(profile.user_id)||roleByUser.get(profile.user_id)==='student');
+        }
       }catch(error){
         problem=error.message||'School access could not be loaded.';
       }
@@ -678,13 +688,14 @@
     const refreshButton=isLive()?'<button class="button button-secondary button-small" data-action="refresh-school-access">'+icon('refresh')+' Refresh access</button>':'';
     const staffRows=staff.map(person=>'<div class="feature-list-row"><span class="feature-list-icon">'+icon('user')+'</span><span class="feature-list-copy"><strong>'+esc(person.display_name)+'</strong><small>'+esc(person.role_title||'School staff')+' · '+esc((person.subjects||[]).join(', '))+'</small></span></div>').join('')||'<p class="muted small">No staff profiles listed yet.</p>';
     const noticeAttachments=await Promise.all(announcements.map(notice=>createAnnouncementAttachmentLink(notice)));
+    const studentRows=students.map(student=>'<div class="student-directory-row" data-student-search="'+esc((student.display_name+' '+student.email+' '+student.user_id).toLowerCase())+'"><span class="student-directory-avatar">'+esc(initials(student.display_name))+'</span><span><strong>'+esc(student.display_name)+'</strong><small>'+esc(student.email)+'</small></span><code>'+esc(String(student.user_id).slice(0,8))+'</code></div>').join('')||'<p class="muted small">No student accounts were found.</p>';
     const noticeRows=announcements.map((notice,index)=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(notice.title)+'</strong><small>'+esc(notice.body)+'</small><time>'+esc(fmtDate(notice.created_at))+'</time>'+(notice.attachment_name?'<small class="announcement-attachment">📎 '+esc(notice.attachment_name)+'</small>':'')+(noticeAttachments[index]||'')+'</span></div>').join('')||'<p class="muted small">No school notices have been published.</p>';
     root.innerHTML='<div class="page-wrap">'+
       pageHeading('School administration','School staff directory, role-based access and school-wide notices.',refreshButton)+
       (problem?'<div class="key-warning">'+(isLive()?'School administration could not verify your account: ':'Demo mode: ')+esc(problem)+'</div>':'')+
       '<section class="panel admin-role-card"><span class="badge '+(canStaff?'success':'')+'">'+esc(role.toUpperCase())+'</span><div><strong>'+(isAdmin?'School administrator access enabled':canStaff?'Staff access enabled':'Student access')+'</strong><p>'+(canStaff?'Your account can access the staff tools allowed by its assigned role.':'Staff and administrator access is assigned by a school administrator. Students cannot grant themselves staff permissions.')+'</p><small class="muted">Signed in as '+esc(userEmail())+'</small></div></section>'+
       (canStaff?'<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Publish school notice</div><div class="panel-subtitle">Visible to signed-in school accounts.</div></div></div><form data-form="create-school-announcement" class="form-stack"><div class="form-field"><label for="school-notice-title">Title</label><input id="school-notice-title" class="text-input" maxlength="120" required></div><div class="form-field"><label for="school-notice-body">Message</label><textarea id="school-notice-body" class="textarea-input" rows="4" maxlength="3000" required></textarea></div><div class="form-field"><label for="school-notice-file">Attach a file (optional)</label><input id="school-notice-file" class="text-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp"><span class="hint">PDF, Office documents, text or images · maximum 20 MB.</span></div><button class="button button-primary" type="submit">Publish notice</button></form></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Staff directory</div><div class="panel-subtitle">'+staff.length+' listed staff member'+(staff.length===1?'':'s')+'</div></div></div><div class="feature-list">'+staffRows+'</div></section></div><section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Recent school notices</div></div></div><div class="feature-list">'+noticeRows+'</div></section>':'<section class="panel feature-form-panel"><h3>Request staff access</h3><p class="muted">Ask your school administrator to add your account to the staff directory and assign a teacher or staff role. The role is enforced by database policies, not by this page.</p></section>')+
-      (isAdmin?'<section class="panel feature-form-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Manage school access</div><div class="panel-subtitle">Assign or update a registered account in one secure database transaction.</div></div></div><form data-form="add-school-staff" class="form-stack"><div class="form-row"><div class="form-field"><label for="staff-email">Registered account email</label><input id="staff-email" class="text-input" type="email" autocomplete="off" required></div><div class="form-field"><label for="staff-role">Access role</label><select id="staff-role" class="select-input"><option value="teacher">Teacher</option><option value="coordinator">Coordinator</option><option value="librarian">Librarian</option><option value="counselor">Counsellor</option><option value="office">Office staff</option><option value="staff">Other staff</option><option value="admin">Administrator</option></select></div></div><div class="form-row"><div class="form-field"><label for="staff-title">Role title</label><input id="staff-title" class="text-input" maxlength="120" placeholder="e.g. Science teacher" required></div><div class="form-field"><label for="staff-subjects">Subjects or responsibility</label><input id="staff-subjects" class="text-input" placeholder="Biology, Library, Attendance"></div></div><button class="button button-primary" type="submit">Save school access</button></form></section>':'')+'</div>';
+      (isAdmin?'<section class="panel student-directory-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Student directory</div><div class="panel-subtitle">'+students.length+' student accounts · searchable by name, email or ID</div></div><input id="student-directory-search" class="text-input student-directory-search" type="search" placeholder="Search students…" aria-label="Search students"></div><div class="student-directory-list">'+studentRows+'</div></section><section class="panel feature-form-panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Manage school access</div><div class="panel-subtitle">Assign or update a registered account in one secure database transaction.</div></div></div><form data-form="add-school-staff" class="form-stack"><div class="form-row"><div class="form-field"><label for="staff-email">Registered account email</label><input id="staff-email" class="text-input" type="email" autocomplete="off" required></div><div class="form-field"><label for="staff-role">Access role</label><select id="staff-role" class="select-input"><option value="teacher">Teacher</option><option value="coordinator">Coordinator</option><option value="librarian">Librarian</option><option value="counselor">Counsellor</option><option value="office">Office staff</option><option value="staff">Other staff</option><option value="admin">Administrator</option></select></div></div><div class="form-row"><div class="form-field"><label for="staff-title">Role title</label><input id="staff-title" class="text-input" maxlength="120" placeholder="e.g. Science teacher" required></div><div class="form-field"><label for="staff-subjects">Subjects or responsibility</label><input id="staff-subjects" class="text-input" placeholder="Biology, Library, Attendance"></div></div><button class="button button-primary" type="submit">Save school access</button></form></section>':'')+'</div>';
   }
   let callPeer=null,callChannel=null,callLocalStream=null,callRoom=null,callInitiator=false,callOfferSent=false,callPendingCandidates=[];
   async function sendCallSignal(payload){if(!callChannel)return;const status=await callChannel.send({type:'broadcast',event:'signal',payload:Object.assign({sender:userId()},payload)});if(status!=='ok'&&status?.status!=='ok')throw new Error('Realtime did not deliver the call signal.');}
@@ -803,76 +814,169 @@
     }else item=local.mailMessages.find(m=>m.id===id);
     selectedMailId=id;mailRowsCache=await loadMailRows();await renderPage();
   }
+  function parseMailAddresses(value){
+    const values=String(value||'').split(/[,\s;]+/).map(item=>item.trim().toLowerCase()).filter(Boolean);
+    const result=[];
+    for(const email of values){
+      if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email))throw new Error('Check this email address: '+email);
+      if(!result.includes(email))result.push(email);
+    }
+    return result;
+  }
+  function sanitizeMailHtml(html){
+    const source=new DOMParser().parseFromString(String(html||''),'text/html');
+    const allowed=new Set(['B','STRONG','I','EM','U','P','DIV','BR','UL','OL','LI','BLOCKQUOTE','SPAN']);
+    const cleanNode=node=>{
+      if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||'');
+      if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
+      if(!allowed.has(node.tagName)){
+        const fragment=document.createDocumentFragment();
+        [...node.childNodes].forEach(child=>fragment.append(cleanNode(child)));
+        return fragment;
+      }
+      const el=document.createElement(node.tagName.toLowerCase());
+      if(node.tagName==='SPAN'){
+        const raw=node.style?.fontSize||'';
+        if(['12px','14px','16px','18px','20px','24px','28px'].includes(raw))el.style.fontSize=raw;
+      }
+      [...node.childNodes].forEach(child=>el.append(cleanNode(child)));
+      return el;
+    };
+    const wrapper=document.createElement('div');
+    [...source.body.childNodes].forEach(child=>wrapper.append(cleanNode(child)));
+    return wrapper.innerHTML;
+  }
+  function mailHtmlToText(html){
+    const doc=new DOMParser().parseFromString(sanitizeMailHtml(html),'text/html');
+    return (doc.body.innerText||doc.body.textContent||'').trim();
+  }
+  async function uploadMailAttachments(files,groupId,existing=[]){
+    const chosen=[...(files||[])];
+    if(!chosen.length)return existing||[];
+    if(chosen.length+(existing||[]).length>8)throw new Error('A mail message can contain up to 8 attachments.');
+    const total=chosen.reduce((sum,file)=>sum+file.size,0)+(existing||[]).reduce((sum,file)=>sum+Number(file.size||0),0);
+    if(total>35*1024*1024)throw new Error('The combined mail attachments must be 35 MB or smaller.');
+    const uploaded=[...(existing||[])];
+    for(const file of chosen){
+      if(file.size>15*1024*1024)throw new Error('Each mail attachment must be 15 MB or smaller.');
+      const path='mail/'+userId()+'/'+groupId+'/'+uid()+'_'+safeFileName(file.name);
+      const {error}=await supa.storage.from('file-manager').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+      if(error)throw error;
+      uploaded.push({path,name:file.name,mime_type:file.type||'application/octet-stream',size:file.size});
+    }
+    return uploaded;
+  }
+  function renderMailAttachmentLinks(attachments){
+    return (attachments||[]).map((file,index)=>'<div class="mail-attachment-item" data-mail-attachment="'+index+'">'+icon('paperclip')+' '+esc(file.name||'Attachment')+' <span class="muted tiny">'+fmtBytes(file.size||0)+'</span></div>').join('');
+  }
   function openComposeMail(draft=null,replyTo=null){
     const initial=draft||{};
-    const to=replyTo?(replyTo.sender_email||''):(initial.recipient_email||'');
+    const to=replyTo?(replyTo.sender_email||''):(initial.to_emails||[initial.recipient_email||'']).filter(Boolean).join(', ');
+    const cc=replyTo?'':(initial.cc_emails||[]).join(', ');
+    const bcc=replyTo?'':(initial.bcc_emails||[]).join(', ');
     const subject=replyTo?(String(replyTo.subject||'').startsWith('Re:')?replyTo.subject:'Re: '+(replyTo.subject||'')):(initial.subject||'');
-    const body=replyTo?'\n\n\n----- Original message -----\n'+String(replyTo.body||''):String(initial.body||'');
-    const thread=replyTo?(replyTo.thread_id||replyTo.id||''):(initial.thread_id||'');
+    const bodyHtml=replyTo?'<p><br><br>----- Original message -----</p><p>'+esc(replyTo.body||'')+'</p>':sanitizeMailHtml(initial.body_html||esc(initial.body||'').replace(/\n/g,'<br>'));
+    const thread=replyTo?(replyTo.thread_id||replyTo.message_group_id||replyTo.id||''):(initial.thread_id||'');
     const draftId=initial.status==='draft'?initial.id:'';
+    const groupId=initial.message_group_id||uid();
+    const attachments=initial.attachments||[];
+    const toolbar='<div class="mail-format-toolbar" role="toolbar" aria-label="Message formatting"><button type="button" class="button button-secondary button-small" data-action="mail-format" data-command="bold" aria-label="Bold"><strong>B</strong></button><button type="button" class="button button-secondary button-small" data-action="mail-format" data-command="italic" aria-label="Italic"><em>I</em></button><button type="button" class="button button-secondary button-small" data-action="mail-format" data-command="underline" aria-label="Underline"><u>U</u></button><label for="mail-font-size">Font size</label><select id="mail-font-size" class="select-input"><option value="14px">14</option><option value="12px">12</option><option value="16px">16</option><option value="18px">18</option><option value="20px">20</option><option value="24px">24</option><option value="28px">28</option></select></div>';
     modal(draft?'Edit draft':'New school mail',
-      '<form data-form="compose-mail" id="compose-mail-form" class="form-stack">'+
-      '<input type="hidden" id="mail-draft-id" value="'+esc(draftId)+'"><input type="hidden" id="mail-thread-id" value="'+esc(thread)+'">'+
-      '<div class="form-field"><label for="mail-to">To (registered school email)</label><input id="mail-to" class="text-input" type="email" value="'+esc(to)+'" placeholder="teacher@school.edu" required></div>'+
+      '<form data-form="compose-mail" id="compose-mail-form" class="form-stack mail-compose-form">'+
+      '<input type="hidden" id="mail-draft-id" value="'+esc(draftId)+'"><input type="hidden" id="mail-thread-id" value="'+esc(thread)+'"><input type="hidden" id="mail-group-id" value="'+esc(groupId)+'"><input type="hidden" id="mail-attachments-json" value="'+esc(JSON.stringify(attachments))+'">'+
+      '<div class="form-field"><label for="mail-to">To (registered school email addresses)</label><input id="mail-to" class="text-input" type="text" value="'+esc(to)+'" placeholder="teacher@school.edu" autocomplete="off" required></div>'+
+      '<div class="form-row mail-recipient-row"><div class="form-field"><label for="mail-cc">CC</label><input id="mail-cc" class="text-input" type="text" value="'+esc(cc)+'" placeholder="Optional CC recipients"></div><div class="form-field"><label for="mail-bcc">BCC</label><input id="mail-bcc" class="text-input" type="text" value="'+esc(bcc)+'" placeholder="Optional hidden recipients"></div></div>'+
       '<div class="form-field"><label for="mail-subject">Subject</label><input id="mail-subject" class="text-input" maxlength="180" value="'+esc(subject)+'" placeholder="Subject" required></div>'+
-      '<div class="form-field"><label for="mail-body">Message</label><textarea id="mail-body" class="textarea-input" rows="9" maxlength="12000" required>'+esc(body)+'</textarea></div>'+
-      '<p class="tiny muted">School Mail is in-app communication between registered Lodha Inspiro accounts. It does not send to external email addresses.</p></form>',
+      '<div class="form-field"><label>Message</label>'+toolbar+'<div id="mail-editor" class="mail-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Mail message">'+bodyHtml+'</div></div>'+
+      '<div class="form-field"><label for="mail-attachments">Attachments</label><input id="mail-attachments" class="text-input" type="file" multiple><div id="mail-existing-attachments" class="mail-attachment-list">'+renderMailAttachmentLinks(attachments)+'</div><span class="hint">Up to 8 files · 15 MB each · 35 MB total.</span></div>'+
+      '<p class="tiny muted">School Mail is private in-app communication between registered Lodha Inspiro accounts. CC recipients are visible to recipients; BCC recipients are hidden from other recipients.</p></form>',
       {wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-secondary" data-action="save-mail-draft">Save draft</button><button class="button button-primary" form="compose-mail-form" type="submit">'+icon('send')+' Send mail</button>'});
   }
   async function saveMailDraft(){
-    const draftId=$('#mail-draft-id')?.value||'';
-    const row={sender_id:userId(),sender_email:userEmail(),recipient_email:($('#mail-to')?.value||'').trim().toLowerCase()||null,subject:($('#mail-subject')?.value||'').trim(),body:($('#mail-body')?.value||'').trim(),thread_id:$('#mail-thread-id')?.value||null,status:'draft'};
-    if(!row.subject&&!row.body)throw new Error('Write a subject or message before saving a draft.');
+    const draftId=$('#mail-draft-id')?.value||'',groupId=$('#mail-group-id')?.value||uid();
+    const bodyHtml=sanitizeMailHtml($('#mail-editor')?.innerHTML||''),body=mailHtmlToText(bodyHtml);
+    const to=parseMailAddresses($('#mail-to')?.value||''),cc=parseMailAddresses($('#mail-cc')?.value||''),bcc=parseMailAddresses($('#mail-bcc')?.value||'');
+    const all=[...to,...cc,...bcc];if(new Set(all).size!==all.length)throw new Error('An email address cannot appear in more than one recipient field.');
+    const oldAttachments=JSON.parse($('#mail-attachments-json')?.value||'[]');
+    const attachments=await uploadMailAttachments($('#mail-attachments')?.files,groupId,oldAttachments);
+    const row={sender_id:userId(),sender_email:userEmail(),recipient_id:null,recipient_email:null,to_emails:to,cc_emails:cc,bcc_emails:bcc,subject:($('#mail-subject')?.value||'').trim(),body,body_html:bodyHtml,attachments,message_group_id:groupId,thread_id:$('#mail-thread-id')?.value||null,status:'draft'};
+    if(!row.subject&&!row.body&&!attachments.length)throw new Error('Write a subject, message or attach a file before saving a draft.');
     if(isLive()){
       if(draftId){const {error}=await supa.from('school_mail_messages').update(row).eq('id',draftId).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}
       else{const {error}=await supa.from('school_mail_messages').insert(row);if(error)throw error;}
     }else{
-      if(draftId){const item=local.mailMessages.find(m=>m.id===draftId);if(item)Object.assign(item,row, {updated_at:nowIso()});}
+      if(draftId){const item=local.mailMessages.find(message=>message.id===draftId);if(item)Object.assign(item,row,{updated_at:nowIso()});}
       else local.mailMessages.unshift({...row,id:uid(),created_at:nowIso(),updated_at:nowIso()});
       saveLocal();
     }
     closeModal();mailFolder='drafts';selectedMailId=null;await renderPage();toast('Draft saved.');
   }
   async function sendSchoolMail(form){
-    const email=$('#mail-to').value.trim().toLowerCase(),subject=$('#mail-subject').value.trim(),body=$('#mail-body').value.trim();
-    if(!email||!subject||!body)throw new Error('Enter a recipient, subject and message.');
-    if(email===userEmail().toLowerCase())throw new Error('Choose another school account as the recipient.');
-    let recipientId;
-    if(isLive()){
-      const {data,error}=await supa.rpc('resolve_school_mail_recipient',{p_email:email});
-      if(error)throw error;const match=Array.isArray(data)?data[0]:data;
-      if(!match)throw new Error('No registered school account was found for '+email+'.');
-      recipientId=match.user_id;
-    }else recipientId='demo-'+email;
-    const draftId=$('#mail-draft-id').value;
-    const row={sender_id:userId(),sender_email:userEmail(),recipient_id:recipientId,recipient_email:email,subject,body,thread_id:$('#mail-thread-id').value||null,status:'sent',sent_at:nowIso()};
-    if(isLive()){
-      if(draftId){const {error}=await supa.from('school_mail_messages').update(row).eq('id',draftId).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}
-      else{const {error}=await supa.from('school_mail_messages').insert(row);if(error)throw error;}
-    }else{
-      if(draftId){const item=local.mailMessages.find(m=>m.id===draftId);if(item)Object.assign(item,row,{updated_at:nowIso()});}
-      else local.mailMessages.unshift({...row,id:uid(),created_at:nowIso(),updated_at:nowIso(),read_at:null});
-      saveLocal();
+    if(!isLive())throw new Error('Sending school mail requires a signed-in school account.');
+    const to=parseMailAddresses($('#mail-to').value),cc=parseMailAddresses($('#mail-cc')?.value||''),bcc=parseMailAddresses($('#mail-bcc')?.value||'');
+    if(!to.length)throw new Error('Enter at least one To recipient.');
+    const all=[...to,...cc,...bcc];if(new Set(all).size!==all.length)throw new Error('An email address cannot appear in more than one recipient field.');
+    const subject=$('#mail-subject').value.trim(),bodyHtml=sanitizeMailHtml($('#mail-editor')?.innerHTML||''),body=mailHtmlToText(bodyHtml);
+    if(!subject||!body)throw new Error('Enter a subject and message.');
+    const draftId=$('#mail-draft-id').value,groupId=$('#mail-group-id')?.value||uid();
+    const attachments=await uploadMailAttachments($('#mail-attachments')?.files,groupId,JSON.parse($('#mail-attachments-json')?.value||'[]'));
+    const recipients=[];
+    for(const [type,list] of [['to',to],['cc',cc],['bcc',bcc]]){
+      for(const email of list){
+        const {data,error}=await supa.rpc('resolve_school_mail_recipient',{p_email:email});
+        if(error)throw error;const match=Array.isArray(data)?data[0]:data;
+        if(!match)throw new Error('No registered school account was found for '+email+'.');
+        if(match.user_id===userId())throw new Error('Choose another school account as a recipient.');
+        recipients.push({email,type,id:match.user_id});
+      }
     }
-    closeModal();mailFolder='sent';selectedMailId=null;await renderPage();toast('Mail sent inside the workspace.');
+    const rows=recipients.map(recipient=>({
+      sender_id:userId(),sender_email:userEmail(),recipient_id:recipient.id,recipient_email:recipient.email,
+      subject,body,body_html:bodyHtml,thread_id:$('#mail-thread-id').value||null,
+      status:'sent',sent_at:nowIso(),message_group_id:groupId,recipient_type:recipient.type,
+      to_emails:to,cc_emails:cc,bcc_emails:[],attachments
+    }));
+    const {error}=await supa.from('school_mail_messages').insert(rows);
+    if(error)throw error;
+    if(draftId){const {error:deleteError}=await supa.from('school_mail_messages').delete().eq('id',draftId).eq('sender_id',userId()).eq('status','draft');if(deleteError)throw deleteError;}
+    closeModal();mailFolder='sent';selectedMailId=null;await renderPage();toast('Mail sent to '+recipients.length+' recipient'+(recipients.length===1?'':'s')+'.');
   }
   async function renderMail(root){
     let rows=[],problem='';try{rows=await loadMailRows();}catch(error){problem=error.message;}
+    if(mailFolder==='sent'){
+      const grouped=new Map();
+      rows.forEach(row=>{
+        const key=row.message_group_id||row.id;
+        if(!grouped.has(key))grouped.set(key,{...row,group_rows:[]});
+        grouped.get(key).group_rows.push(row);
+      });
+      rows=[...grouped.values()].sort((a,b)=>new Date(b.created_at||b.sent_at||0)-new Date(a.created_at||a.sent_at||0));
+    }
     mailRowsCache=rows;
-    let active=rows.find(m=>m.id===selectedMailId)||null;
+    let active=rows.find(message=>message.id===selectedMailId||message.group_rows?.some(row=>row.id===selectedMailId))||null;
     if(selectedMailId&&!active)selectedMailId=null;
-    const unread=mailFolder==='inbox'?rows.filter(m=>!m.read_at).length:0;
+    const unread=mailFolder==='inbox'?rows.filter(message=>!message.read_at).length:0;
     const nav=MAIL_FOLDERS.map(([key,label])=>'<button class="mail-folder '+(mailFolder===key?'active':'')+'" data-action="mail-folder" data-folder="'+key+'"><span>'+icon(key==='inbox'?'inbox':key==='sent'?'send':'file-text')+'</span><span>'+label+'</span>'+(key==='inbox'&&unread?'<b>'+unread+'</b>':'')+'</button>').join('');
-    const list=rows.map(m=>'<button class="mail-row '+(m.id===selectedMailId?'active':'')+' '+(!m.read_at&&mailFolder==='inbox'?'unread':'')+'" data-action="open-mail" data-id="'+esc(m.id)+'"><span class="mail-row-avatar">'+esc(initials(mailFolder==='sent'?m.recipient_email:m.sender_email))+'</span><span class="mail-row-copy"><strong>'+esc(m.subject||'(No subject)')+'</strong><small>'+esc(mailFolder==='sent'?'To: '+(m.recipient_email||''):'From: '+(m.sender_email||''))+'</small><span>'+esc(String(m.body||'').slice(0,95))+'</span></span><time>'+esc(fmtDate(m.created_at))+'</time></button>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('mail')+'</div><h3>No messages here</h3><p>Your '+mailFolder+' messages will appear in this folder.</p></div>';
+    const list=rows.map(message=>'<button class="mail-row '+(message.id===selectedMailId?'active':'')+' '+(!message.read_at&&mailFolder==='inbox'?'unread':'')+'" data-action="open-mail" data-id="'+esc(message.id)+'"><span class="mail-row-avatar">'+esc(initials(mailFolder==='sent'?(message.to_emails||[message.recipient_email]).join(', '):message.sender_email))+'</span><span class="mail-row-copy"><strong>'+esc(message.subject||'(No subject)')+'</strong><small>'+esc(mailFolder==='sent'?'To: '+((message.to_emails||[message.recipient_email]).filter(Boolean).join(', ')):'From: '+(message.sender_email||''))+'</small><span>'+esc(String(message.body||'').slice(0,95))+'</span></span><time>'+esc(fmtDate(message.created_at||message.sent_at))+'</time></button>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('mail')+'</div><h3>No messages here</h3><p>Your '+mailFolder+' messages will appear in this folder.</p></div>';
     let detail='<div class="empty-state mail-empty"><div class="empty-state-icon">'+icon('mail')+'</div><h3>Select a message</h3><p>Open a message from the list to read it.</p></div>';
     if(active){
-      detail='<article class="mail-detail"><div class="mail-detail-top"><div><span class="badge info">'+esc(mailFolder.toUpperCase())+'</span><h2>'+esc(active.subject||'(No subject)')+'</h2><p class="muted small">'+esc(fmtTime(active.created_at))+'</p></div>'+(mailFolder==='drafts'?'<button class="button button-secondary button-small" data-action="edit-mail-draft" data-id="'+esc(active.id)+'">'+icon('edit')+' Edit draft</button>':'')+'</div>'+
-        '<div class="mail-addresses"><div><span>From</span><strong>'+esc(active.sender_email||'Workspace user')+'</strong></div><div><span>To</span><strong>'+esc(active.recipient_email||'Not addressed yet')+'</strong></div></div>'+
-        '<div class="mail-body">'+esc(active.body||'').replace(/\n/g,'<br>')+'</div>'+
+      const groupRows=active.group_rows||[active];
+      const toList=active.to_emails?.length?active.to_emails:groupRows.filter(row=>row.recipient_type==='to').map(row=>row.recipient_email);
+      const ccList=active.cc_emails?.length?active.cc_emails:groupRows.filter(row=>row.recipient_type==='cc').map(row=>row.recipient_email);
+      const bccList=mailFolder==='sent'?groupRows.filter(row=>row.recipient_type==='bcc').map(row=>row.recipient_email):[];
+      const attachmentRows=await Promise.all((active.attachments||[]).map(async(file,index)=>{
+        if(!isLive())return '<div class="mail-attachment-item">'+icon('paperclip')+' '+esc(file.name||'Attachment')+'</div>';
+        const {data,error}=await supa.storage.from('file-manager').createSignedUrl(file.path,300);
+        return error?'<div class="mail-attachment-item">'+esc(file.name||'Attachment')+' <span class="muted tiny">Unavailable</span></div>':'<div class="mail-attachment-item"><a href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">'+icon('paperclip')+' '+esc(file.name||'Attachment')+'</a> <span class="muted tiny">'+fmtBytes(file.size||0)+'</span></div>';
+      }));
+      const bodyHtml=active.body_html?sanitizeMailHtml(active.body_html):esc(active.body||'').replace(/\n/g,'<br>');
+      detail='<article class="mail-detail"><div class="mail-detail-top"><div><span class="badge info">'+esc(mailFolder.toUpperCase())+'</span><h2>'+esc(active.subject||'(No subject)')+'</h2><p class="muted small">'+esc(fmtTime(active.created_at||active.sent_at))+'</p></div>'+(mailFolder==='drafts'?'<button class="button button-secondary button-small" data-action="edit-mail-draft" data-id="'+esc(active.id)+'">'+icon('edit')+' Edit draft</button>':'')+'</div>'+
+        '<div class="mail-addresses"><div><span>From</span><strong>'+esc(active.sender_email||'Workspace user')+'</strong></div><div><span>To</span><strong>'+esc(toList.join(', ')||active.recipient_email||'Not addressed yet')+'</strong></div>'+(ccList.length?'<div><span>CC</span><strong>'+esc(ccList.join(', '))+'</strong></div>':'')+(bccList.length?'<div><span>BCC (sender only)</span><strong>'+esc(bccList.join(', '))+'</strong></div>':mailFolder==='inbox'&&active.recipient_type==='bcc'?'<div><span>Recipient</span><strong>You were BCC’d</strong></div>':'')+'</div>'+
+        '<div class="mail-body mail-rich-content">'+bodyHtml+'</div>'+(attachmentRows.length?'<div class="mail-attachments-view"><strong>Attachments</strong>'+attachmentRows.join('')+'</div>':'')+
         (mailFolder==='inbox'&&active.status==='sent'?'<div class="mail-detail-actions"><button class="button button-primary" data-action="reply-mail" data-id="'+esc(active.id)+'">'+icon('reply')+' Reply</button></div>':'')+'</article>';
     }
     root.innerHTML='<div class="page-wrap">'+pageHeading('School Mail','Private in-app mail for students, teachers and school staff.','<button class="button button-primary" data-action="compose-mail">'+icon('plus')+' Compose</button>')+
-      (problem?'<div class="key-warning">School Mail needs the v3.1 database migration. '+esc(problem)+'</div>':'')+
+      (problem?'<div class="key-warning">School Mail could not load. '+esc(problem)+'</div>':'')+
       '<section class="panel school-mail-layout"><aside class="mail-sidebar"><div class="mail-sidebar-label">MAILBOX</div>'+nav+'</aside><div class="mail-list">'+list+'</div><section class="mail-reading-pane">'+detail+'</section></section></div>';
   }
   async function loadAlarms(){
@@ -1357,7 +1461,7 @@
   }
 
   async function renderClasswork(root){
-    let courses=[],assignments=[],enrollments=[],announcements=[],teacherSubmissions=[],errorText='',rosterByCourse={};
+    let courses=[],assignments=[],enrollments=[],announcements=[],teacherSubmissions=[],studentSubmissions=[],errorText='',rosterByCourse={};
     if(isLive()){
       try{
         schoolRole=await getSchoolRole();
@@ -1379,6 +1483,11 @@
           announcements=announcementResult.data||[];
         }
         const canManage=['teacher','coordinator','admin'].includes(schoolRole);
+        if(schoolRole==='student'){
+          const ownSubmissions=await supa.from('classroom_submissions').select('assignment_id,student_id,submitted_at,returned_at').eq('student_id',userId());
+          if(ownSubmissions.error)throw ownSubmissions.error;
+          studentSubmissions=ownSubmissions.data||[];
+        }
         const managedCourses=courses.filter(course=>schoolRole==='admin'||course.teacher_id===userId());
         if(canManage){
           const ids=new Set(managedCourses.map(course=>course.id));
@@ -1411,11 +1520,7 @@
     const visibleCourses=canManage?managedCourses:studentCourses;
     const visibleCourseIds=new Set(visibleCourses.map(course=>course.id));
     const visibleAssignments=assignments.filter(item=>visibleCourseIds.has(item.course_id));
-    const mine=submissionsForCurrentUser(enrollments);
-    function submissionsForCurrentUser(rows){
-      if(!isLive())return local.submissions||[];
-      return rows.filter(item=>item.student_id===userId());
-    }
+    const mine=isLive()?studentSubmissions:(local.submissions||[]);
     const courseName=id=>courses.find(course=>course.id===id)?.name||'Classroom';
     const assignmentRows=visibleAssignments.slice().sort((a,b)=>new Date(a.due_at||'2100-01-01')-new Date(b.due_at||'2100-01-01')).map(item=>{
       const due=item.due_at?new Date(item.due_at):null;
@@ -1790,6 +1895,8 @@
         case'manage-dashboard-widgets':openDashboardWidgetsModal();break;
         case'show-shortcuts':showKeyboardShortcuts();break;
         case'compose-mail':openComposeMail();break;
+        case'mail-format':{const editor=$('#mail-editor');editor?.focus();document.execCommand(target.dataset.command,false,null);break;}
+        case'mail-remove-attachment':{const files=JSON.parse($('#mail-attachments-json')?.value||'[]');files.splice(Number(target.dataset.index),1);$('#mail-attachments-json').value=JSON.stringify(files);$('#mail-existing-attachments').innerHTML=renderMailAttachmentLinks(files);break;}
         case'edit-mail-draft':{const draft=mailRowsCache.find(m=>m.id===id);if(!draft)throw new Error('Draft not found.');openComposeMail(draft);break;}
         case'save-mail-draft':await saveMailDraft();break;
         case'mail-folder':mailFolder=target.dataset.folder;selectedMailId=null;await renderPage();break;
@@ -1996,9 +2103,13 @@
     }catch(error){toast(error.message||'Could not update your profile picture.','error');}
   }
   async function handleChanges(event){
+    if(event.target.id==='mail-font-size'){
+      const editor=$('#mail-editor');if(editor){editor.focus();document.execCommand('fontSize',false,'7');$$('font[size="7"]',editor).forEach(node=>{const span=document.createElement('span');span.style.fontSize=event.target.value;span.innerHTML=node.innerHTML;node.replaceWith(span);});}
+    }
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
     if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
   }
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
