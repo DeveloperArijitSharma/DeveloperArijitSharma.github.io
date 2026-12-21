@@ -749,3 +749,63 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
   .announcement-grid{grid-template-columns:minmax(0,1fr)}
   .admin-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* 4.1.0.1 layout audit: restore consistent inner gutters on content panels. */
+.feature-form-panel > :not(.panel-header):not(.feature-form):not(.panel-body):not(.feature-list){
+  min-width:0;
+  max-width:calc(100% - 32px);
+  margin-left:16px;
+  margin-right:16px;
+}
+.feature-form-panel > .form-stack:not(.feature-form){
+  width:calc(100% - 32px);
+  margin-top:14px;
+  margin-bottom:16px;
+}
+.feature-form-panel > .button{
+  margin-top:14px;
+  margin-bottom:16px;
+}
+.feature-form-panel > p{
+  line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.family-link-grid{align-items:stretch}
+.family-link-panel{min-width:0}
+.family-panel-body{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:12px;
+  min-width:0;
+}
+.family-panel-body p{margin:0;max-width:100%;line-height:1.55;overflow-wrap:anywhere}
+.family-panel-body .form-stack{width:100%;min-width:0}
+.family-panel-body .form-field,.family-panel-body .text-input{width:100%;min-width:0}
+.family-linked-panel,.family-linked-body,.family-student-grid{min-width:0;max-width:100%}
+.family-student-card{min-width:0;max-width:100%;padding:15px}
+.family-student-card>.panel-title{overflow-wrap:anywhere}
+.family-student-card>p{margin:12px 0 0;line-height:1.55;overflow-wrap:anywhere}
+.page-wrap,.page-heading,.heading-actions,.grid,.grid>*,
+.feature-columns,.feature-columns>*,.panel,.panel-header,.panel-body,
+.form-stack,.form-row,.form-field{min-width:0}
+.page-wrap,.page-content,.panel,.panel-body{max-width:100%}
+.grid>* ,.form-row>*{max-width:100%}
+.text-input,.textarea-input,.select-input,input[type=file],textarea,select{min-width:0;max-width:100%}
+.button,.icon-button,.icon-action{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:850px){
+  .family-link-grid{grid-template-columns:minmax(0,1fr)}
+  .family-student-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:580px){
+  .feature-form-panel > :not(.panel-header):not(.feature-form):not(.panel-body):not(.feature-list){
+    max-width:calc(100% - 24px);
+    margin-left:12px;
+    margin-right:12px;
+  }
+  .feature-form-panel > .form-stack:not(.feature-form){width:calc(100% - 24px)}
+  .family-student-grid{grid-template-columns:minmax(0,1fr)}
+  .family-student-card{padding:13px}
+  .family-panel-body .button{width:100%;justify-content:center}
+}
