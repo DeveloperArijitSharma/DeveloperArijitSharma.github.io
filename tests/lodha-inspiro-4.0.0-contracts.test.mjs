@@ -100,3 +100,13 @@ test('assignment open action opens the response form before submit', () => {
   assert.match(handler, /case'submit-assignment':await openSubmitAssignmentModal\(id\);break;/);
   assert.doesNotMatch(handler, /case'submit-assignment':await saveSubmission/);
 });
+
+test('assignment click and submit handlers are separate and correctly wired', () => {
+  const actionStart = app.indexOf('async function handleActions');
+  const formStart = app.indexOf('async function handleForms');
+  const profileStart = app.indexOf('async function saveProfilePhoto', formStart);
+  const actions = app.slice(actionStart, formStart);
+  const forms = app.slice(formStart, profileStart);
+  assert.match(actions, /case'submit-assignment':await openSubmitAssignmentModal\(id\);break;/);
+  assert.match(forms, /case'submit-assignment':await saveSubmission\(\$\('#assignment-id'\)\.value,\$\('#assignment-response'\)\.value\);closeModal\(\);break;/);
+});
