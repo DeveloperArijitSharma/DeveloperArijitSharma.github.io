@@ -23,22 +23,24 @@ test('a valid Supabase session takes priority over stale demo state', () => {
   assert.ok(demoFallback > sessionLookup, 'demo mode must only be considered after Supabase session lookup');
 });
 
-test('live role lookup validates the Auth user before reading the role', () => {
+test('live role lookup uses the authenticated session identity and database role', () => {
   const start = app.indexOf('async function getSchoolRole()');
   const end = app.indexOf('async function renderAdmin', start);
   const fn = app.slice(start, end);
-  assert.match(fn, /supa\.auth\.getUser\(\)/);
+  assert.match(fn, /session\?\.user\?\.id/);
   assert.match(fn, /school_user_roles/);
-  assert.match(fn, /\.eq\('user_id',authData\.user\.id\)/);
+  assert.match(fn, /\.eq\('user_id',activeUserId\)/);
 });
 
 test('workspace startup resolves roles and isolates demo users', () => {
-  const start = app.indexOf('function showShell()');
+  const start = app.indexOf('async function showShell()');
   const end = app.indexOf('function toast(', start);
   const fn = app.slice(start, end);
   assert.match(fn, /schoolRole='student'/);
   assert.match(fn, /getSchoolRole\(\)/);
-  assert.match(fn, /userId\(\)===activeUserId/);
+  assert.match(fn, /await getSchoolRole\(\)/);
+  assert.match(fn, /updateWorkspaceNavigation\(\)/);
+  assert.ok(fn.indexOf('await getSchoolRole()') < fn.indexOf('await renderPage()'), 'role must resolve before first page render');
   assert.match(fn, /function showAuth\(\)[\s\S]*schoolRole='student'/);
 });
 
@@ -109,4 +111,21 @@ test('assignment click and submit handlers are separate and correctly wired', ()
   const forms = app.slice(formStart, profileStart);
   assert.match(actions, /case'submit-assignment':await openSubmitAssignmentModal\(id\);break;/);
   assert.match(forms, /case'submit-assignment':await saveSubmission\(\$\('#assignment-id'\)\.value,\$\('#assignment-response'\)\.value\);closeModal\(\);break;/);
+});
+
+
+test('school administrators receive a dedicated administration workspace', () => {
+  assert.match(app, /if\(schoolRole==='admin'\)await renderAdminDashboard\(root\)/);
+  assert.match(app, /function updateWorkspaceNavigation\(\)/);
+  assert.match(app, /document\.body\.classList\.toggle\('admin-mode',admin\)/);
+  assert.match(app, /SCHOOL ADMINISTRATION/);
+  assert.match(app, /School Control Center/);
+});
+
+test('teacher announcements accept file attachments and publish metadata', () => {
+  assert.match(app, /id="school-notice-file"[^>]*type="file"/);
+  assert.match(app, /supa\.storage\.from\('file-manager'\)\.upload\(path,file/);
+  assert.match(app, /attachment_path:path,attachment_name:file\.name/);
+  assert.match(app, /createSignedUrl\(announcement\.attachment_path,300\)/);
+  assert.match(app, /announcement\.attachment_name/);
 });
