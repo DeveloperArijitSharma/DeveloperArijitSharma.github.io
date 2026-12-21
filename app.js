@@ -1514,6 +1514,7 @@
         case'create-classroom-course':await openCreateClassroomCourseModal();break;
         case'create-classroom-assignment':await openCreateClassroomAssignmentModal();break;
         case'classwork-submissions':await openClassroomSubmissionsModal(id);break;
+        case'submit-assignment':await openSubmitAssignmentModal(id);break;
         case'classwork-demo':toast('Demo assignments are available when you enter the demo workspace.');break;
         case'back-to-top':$('#page-content').scrollTo({top:0,behavior:'smooth'});break;
         case'search-page':closeSearch();navigate(page);break;
@@ -1531,7 +1532,7 @@
           if(file)await addSourceFile(nb,file);else if(text.trim())await addNotebookSource(nb,{title,textContent:text,mimeType:'text/plain'});else throw new Error('Choose a file or paste some text.');closeModal();break;
         }
         case'save-note':await createOrUpdateNote({id:$('#note-id').value||null,title:$('#note-title').value,content:$('#note-content').value});closeModal();break;
-        case'submit-assignment':await openSubmitAssignmentModal(id);break;
+        case'submit-assignment':await saveSubmission($('#assignment-id').value,$('#assignment-response').value);closeModal();break;
         case'create-classroom-course':{
           if(!isLive())throw new Error('Course publishing requires a signed-in teacher account.');
           const role=await getSchoolRole();
