@@ -86,10 +86,15 @@ test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
           const rootRect = root.getBoundingClientRect();
           const buttons = [...(root.querySelectorAll('button') || [])]
             .filter(button => button.getClientRects().length > 0)
-            .filter(button => ![...function* (el) { for (let node = el.parentElement; node && node !== root; node = node.parentElement) yield node; }(button)].some(node => {
-              const style = getComputedStyle(node);
-              return node.scrollWidth > node.clientWidth + 1 && /(auto|scroll)/.test(style.overflowX);
-            }))
+            .filter(button => {
+              let node = button.parentElement;
+              while (node && node !== root) {
+                const style = getComputedStyle(node);
+                if (node.scrollWidth > node.clientWidth + 1 && /(auto|scroll)/.test(style.overflowX)) return false;
+                node = node.parentElement;
+              }
+              return true;
+            })
             .map(button => { const rect = button.getBoundingClientRect(); return { left: rect.left, right: rect.right, text: button.innerText }; });
           const badFeaturePanelChildren = [...root.querySelectorAll('.feature-form-panel')].flatMap(panel => {
             const panelRect = panel.getBoundingClientRect();
