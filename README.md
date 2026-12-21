@@ -124,3 +124,8 @@ The v3.2 and v3.3 migrations restrict privileged RPC execution, move internal au
 ## Lodha Inspiro 3.0.0 UI update
 
 The 3.0.0 web UI uses compact form actions, responsive mobile layouts, grouped navigation (Calls under Messages; Inspiro AI and AI mock tests under AI study tools), a distinct study-status Overview, product release announcements, and working keyboard shortcuts. The visible top-bar version is 3.0.0.
+
+
+## Lodha Inspiro 3.0.2
+
+This release adds automatic AI provider failover between Groq and Gemini. When the selected provider returns a quota or rate-limit error, the app can retry the request with the other configured provider, update the active provider after a successful fallback, and remember the preference. Automatic fallback can be enabled or disabled in Settings → AI assistant. Both provider keys are needed for backup switching; one key still works on its own without a backup.
