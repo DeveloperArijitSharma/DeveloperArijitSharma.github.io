@@ -606,3 +606,123 @@ body.admin-mode .app-brand-text span{color:var(--brand)}
 .announcement-attachment{color:var(--brand)!important;margin-top:4px}
 @media(max-width:650px){.admin-metric-grid{grid-template-columns:1fr 1fr}.admin-welcome-panel{padding:17px}.admin-welcome-panel h2{font-size:19px}.admin-dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:420px){.admin-metric-grid{grid-template-columns:1fr}}
+
+
+/* Lodha Inspiro 4.1.0 · responsive controls, forms, classroom and mail */
+:where(*,*::before,*::after){box-sizing:border-box}
+:where(input,textarea,select,button){font:inherit;max-width:100%}
+.form-field,.form-stack,.panel,.panel-body,.page-wrap,.heading-actions,.feature-list-copy{min-width:0;max-width:100%}
+.form-field input,.form-field textarea,.form-field select,.text-input,.textarea-input,.select-input{width:100%;min-width:0;max-width:100%}
+.form-field label,.hint,.tiny,.button,.nav-label,.breadcrumb strong{overflow-wrap:anywhere}
+.button{min-width:0;white-space:normal;line-height:1.25;text-align:center}
+.button svg{flex:0 0 auto}
+.heading-actions{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.heading-actions .button{flex:0 1 auto;max-width:100%}
+.form-stack>.button{align-self:flex-start;max-width:100%}
+.form-row{min-width:0}
+input[type=file]{display:block;width:100%;min-width:0;max-width:100%;height:auto;min-height:44px;padding:7px 9px;border:1px solid var(--line-2);border-radius:12px;background:var(--bg-2);color:var(--text-2);font:500 12px/1.35 Inter,sans-serif;overflow:hidden}
+input[type=file]::file-selector-button{max-width:100%;margin:0 9px 0 0;padding:8px 11px;border:0;border-radius:7px;background:var(--panel-hover);color:var(--text);font:650 12px/1.2 Inter,sans-serif;cursor:pointer}
+input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.sidebar-top{align-items:center;min-height:62px}
+.sidebar-collapse,.mobile-menu{display:inline-grid;place-items:center;align-self:center;flex:0 0 40px;width:40px;height:40px;min-height:40px;padding:0;line-height:0;vertical-align:middle}
+.sidebar-collapse svg,.mobile-menu svg{display:block;width:18px;height:18px;margin:auto}
+.sidebar-collapse{font-size:0}
+.topbar-left,.topbar-actions{display:flex;align-items:center;min-width:0}
+.topbar-actions>*{flex:0 0 auto}
+.classroom-page,.classroom-grid,.classroom-card,.classroom-card-title,.classroom-announcement-copy{min-width:0;max-width:100%}
+.classroom-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;margin-bottom:16px}
+.classroom-intro h2{margin:6px 0;font:750 19px Manrope,sans-serif}
+.classroom-intro p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.classroom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.classroom-card{padding:15px}
+.classroom-card-head{display:flex;align-items:center;gap:10px;min-width:0}
+.classroom-card-mark{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:10px;background:#3ecf8e18;color:var(--brand)}
+.classroom-card-title{flex:1;min-width:0}
+.classroom-card-title h3{margin:0;font:700 14px Manrope,sans-serif;overflow-wrap:anywhere}
+.classroom-card-title p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
+.class-code-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--line)}
+.class-code-row>span{font-size:10px;color:var(--muted)}
+.class-code-row kbd{padding:5px 8px;border:1px solid var(--line-2);border-radius:6px;color:var(--brand);font:700 11px SourceCodePro,monospace;letter-spacing:.1em}
+.class-code-row .button:last-child{margin-left:auto}
+.classroom-members{padding:11px 0;border-bottom:1px solid var(--line)}
+.classroom-members>strong,.classroom-section-heading strong{display:block;margin-bottom:7px;font-size:11px}
+.classroom-member-list{display:flex;flex-wrap:wrap;gap:6px}
+.classroom-member{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--text-2);font-size:10px;overflow-wrap:anywhere}
+.classroom-announcement{padding:10px 0;border-bottom:1px solid var(--line)}
+.classroom-announcement:last-child{border-bottom:0}
+.classroom-announcement-copy strong{font-size:11px}
+.classroom-announcement-copy p{margin:5px 0;color:var(--text-2);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.classroom-announcement-copy small{color:var(--muted);font-size:9px}
+.classroom-attachment{margin-top:6px;font-size:10px;overflow-wrap:anywhere}
+.classroom-attachment a{color:var(--brand);text-decoration:none}
+.classroom-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:11px}
+.classroom-section-heading span{font-size:9px;color:var(--muted)}
+.classroom-assignments-panel{margin-top:16px}
+.student-directory-search{width:min(320px,100%)}
+.student-directory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;padding:6px 14px 12px}
+.student-directory-row{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.student-directory-row[hidden]{display:none}
+.student-directory-avatar{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:#3ecf8e18;color:var(--brand);font-size:10px;font-weight:700}
+.student-directory-row>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.student-directory-row strong,.student-directory-row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.student-directory-row strong{font-size:11px}
+.student-directory-row small{font-size:9px;color:var(--muted)}
+.student-directory-row code{font:9px SourceCodePro,monospace;color:var(--muted-2)}
+.mail-compose-form{gap:13px}
+.mail-recipient-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mail-format-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;background:var(--bg-2)}
+.mail-format-toolbar .button{min-width:34px;padding:5px 9px}
+.mail-format-toolbar label{margin-left:auto;color:var(--muted);font-size:10px}
+.mail-format-toolbar select{width:80px;min-height:30px}
+.mail-rich-editor{min-height:220px;max-height:42vh;overflow:auto;padding:13px;border:1px solid var(--line-2);border-radius:0 0 9px 9px;background:var(--bg-2);color:var(--text);font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.mail-rich-editor:focus{outline:2px solid #3ecf8e60;outline-offset:-2px}
+.mail-rich-editor:empty::before{content:"Write your message…";color:var(--muted-2)}
+.mail-attachment-list,.mail-attachments-view{display:grid;gap:6px}
+.mail-attachment-item{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:10px;overflow-wrap:anywhere}
+.mail-attachment-item a{color:var(--brand);text-decoration:none}
+.mail-attachment-item .text-button{margin-left:auto;flex:0 0 auto}
+.mail-rich-content{white-space:normal;overflow-wrap:anywhere}
+.mail-rich-content p{margin:.5em 0}
+.mail-addresses{display:grid;gap:8px}
+#offline-status{display:none;align-items:center;padding:4px 7px;border:1px solid var(--amber);border-radius:999px;color:var(--amber);font-size:9px;white-space:nowrap}
+#offline-status:not([hidden]){display:inline-flex}
+@media(max-width:850px){
+  .classroom-grid{grid-template-columns:minmax(0,1fr)}
+  .classroom-intro{align-items:flex-start;flex-direction:column}
+  .classroom-intro>.button{width:100%}
+  .student-directory-list{grid-template-columns:minmax(0,1fr)}
+  .student-directory-search{width:100%;max-width:100%}
+  .mail-format-toolbar label{margin-left:0}
+}
+@media(max-width:580px){
+  .sidebar-top{padding:0 12px}
+  .sidebar-collapse,.mobile-menu{width:40px;height:40px;flex-basis:40px}
+  .topbar-left{gap:7px}
+  .topbar-actions{gap:3px}
+  .topbar{min-width:0}
+  .page-content{overflow-x:hidden}
+  .heading-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .heading-actions .button{width:100%;min-width:0}
+  .form-row,.mail-recipient-row{grid-template-columns:minmax(0,1fr)}
+  .form-stack>.button{width:100%}
+  .classroom-card-head{align-items:flex-start;flex-wrap:wrap}
+  .classroom-card-head>.badge{margin-left:auto}
+  .class-code-row .button:last-child{margin-left:0}
+  .class-code-row .button{flex:1 1 auto}
+  .mail-rich-editor{min-height:180px;max-height:38vh}
+  .school-mail-layout{grid-template-columns:minmax(0,1fr);height:auto}
+  .mail-sidebar{display:flex;flex-direction:row;overflow-x:auto;gap:5px}
+  .mail-list{max-height:260px;overflow-y:auto}
+  .mail-reading-pane{min-width:0}
+  .mail-row{min-width:0}
+  .mail-detail-top{flex-wrap:wrap}
+  .student-directory-row code{display:none}
+}
+@media(max-width:380px){
+  .page-content{padding-left:10px;padding-right:10px}
+  .topbar{padding-left:8px;padding-right:8px}
+  .breadcrumb{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .heading-actions{grid-template-columns:minmax(0,1fr)}
+  .classroom-card{padding:12px}
+  input[type=file]::file-selector-button{padding:7px 8px;margin-right:5px}
+}
