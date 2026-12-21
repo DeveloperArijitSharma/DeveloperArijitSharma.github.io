@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '4.0.0';
+  const APP_VERSION = '4.1.0';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -123,6 +123,7 @@
   let fileSearch = '';
   let selectedChat = null;
   let messageChannel = null;
+  let offlineDbPromise = null;
   let authIsSignup = false;
   let settingsTab = 'profile';
   let pageCache = {};
@@ -175,12 +176,212 @@
   function setAuthMode(signup){
     authIsSignup=signup;$('#auth-title').textContent=signup?'Create your Inspiro account':'Welcome back, student';$('#auth-subtitle').textContent=signup?'Set up your student workspace.':'Sign in to continue to your workspace.';$('#auth-submit').innerHTML=signup?'Create account <span class="button-arrow">↗</span>':'Sign in <span class="button-arrow">↗</span>';$('#auth-switch-copy').textContent=signup?'Already have an account?':'New to Inspiro?';$('#auth-switch').textContent=signup?'Sign in':'Create an account';$('#auth-name-label').classList.toggle('hidden',!signup);$('#auth-name').classList.toggle('hidden',!signup);$('#auth-name').required=signup;$('#auth-password').autocomplete=signup?'new-password':'current-password';
   }
+  const OFFLINE_DB_NAME = 'lodha-inspiro-offline-v410';
+  const nativeFetch = window.fetch.bind(window);
+  function openOfflineDb(){
+    if(offlineDbPromise)return offlineDbPromise;
+    offlineDbPromise=new Promise((resolve,reject)=>{
+      if(!window.indexedDB){resolve(null);return;}
+      const request=indexedDB.open(OFFLINE_DB_NAME,1);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains('responses'))db.createObjectStore('responses');
+        if(!db.objectStoreNames.contains('queue'))db.createObjectStore('queue',{keyPath:'id'});
+      };
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error('Offline storage could not be opened.'));
+    });
+    return offlineDbPromise;
+  }
+  async function offlineDbGet(storeName,key){
+    const db=await openOfflineDb();if(!db)return null;
+    return new Promise((resolve,reject)=>{
+      const request=db.transaction(storeName,'readonly').objectStore(storeName).get(key);
+      request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);
+    });
+  }
+  async function offlineDbPut(storeName,key,value){
+    const db=await openOfflineDb();if(!db)return;
+    return new Promise((resolve,reject)=>{
+      const transaction=db.transaction(storeName,'readwrite'),store=transaction.objectStore(storeName);
+      if(storeName==='queue')store.put(value);else store.put(value,key);
+      transaction.oncomplete=()=>resolve();transaction.onerror=()=>reject(transaction.error);
+    });
+  }
+  async function offlineDbDelete(storeName,key){
+    const db=await openOfflineDb();if(!db)return;
+    return new Promise((resolve,reject)=>{
+      const transaction=db.transaction(storeName,'readwrite');transaction.objectStore(storeName).delete(key);
+      transaction.oncomplete=()=>resolve();transaction.onerror=()=>reject(transaction.error);
+    });
+  }
+  async function offlineDbAll(storeName){
+    const db=await openOfflineDb();if(!db)return [];
+    return new Promise((resolve,reject)=>{
+      const request=db.transaction(storeName,'readonly').objectStore(storeName).getAll();
+      request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);
+    });
+  }
+  async function clearOfflineResponseCache(){
+    const db=await openOfflineDb();if(!db)return;
+    const scope=(session?.user?.id||'anonymous')+'|';
+    return new Promise((resolve,reject)=>{
+      const transaction=db.transaction('responses','readwrite'),store=transaction.objectStore('responses'),request=store.openCursor();
+      request.onsuccess=()=>{
+        const cursor=request.result;if(!cursor)return;
+        if(String(cursor.key).startsWith(scope))cursor.delete();
+        cursor.continue();
+      };
+      transaction.oncomplete=()=>resolve();transaction.onerror=()=>reject(transaction.error);
+    });
+  }
+  function offlineScope(){return (session?.user?.id||'anonymous')+'|';}
+  function isSupabaseApiUrl(url){
+    try{
+      const target=new URL(url),base=new URL(prefs.supabaseUrl||CONFIG.supabaseUrl||'');
+      return target.origin===base.origin&&(target.pathname.startsWith('/rest/v1/')||target.pathname.startsWith('/storage/v1/'));
+    }catch{return false;}
+  }
+  function offlineFilterMatch(row,params){
+    for(const [key,value] of params.entries()){
+      if(['select','order','limit','offset','columns','on_conflict','prefer','or','and'].includes(key))continue;
+      const current=row?.[key];if(value.startsWith('eq.')&&String(current??'')!==value.slice(3))return false;
+      if(value.startsWith('neq.')&&String(current??'')===value.slice(4))return false;
+      if(value.startsWith('is.')&&String(current??'')!==value.slice(3))return false;
+      if(value.startsWith('in.(')){
+        const values=value.slice(4,-1).split(',').map(part=>part.replace(/^"|"$/g,''));
+        if(!values.includes(String(current??'')))return false;
+      }
+    }
+    return true;
+  }
+  async function applyOfflineQueueToResponse(url,text){
+    try{
+      const target=new URL(url),table=target.pathname.split('/').pop();
+      if(!table||table==='rpc')return text;
+      let data=JSON.parse(text),rows=Array.isArray(data)?data.slice():[data],wasArray=Array.isArray(data);
+      const queued=(await offlineDbAll('queue')).filter(item=>item.userId===(session?.user?.id||'')&&new URL(item.url).pathname.split('/').pop()===table).sort((a,b)=>a.createdAt-b.createdAt);
+      for(const item of queued){
+        let payload=item.body;
+        if(typeof payload==='string'){try{payload=JSON.parse(payload);}catch{continue;}}
+        const mutationUrl=new URL(item.url);
+        if(item.method==='POST'){
+          const additions=Array.isArray(payload)?payload:[payload];
+          for(const row of additions){if(row&&typeof row==='object'&&offlineFilterMatch(row,target.searchParams)&&!rows.some(existing=>existing?.id&&existing.id===row.id))rows.push(row);}
+        }else if(item.method==='PATCH'){
+          rows=rows.map(row=>offlineFilterMatch(row,mutationUrl.searchParams)?Object.assign({},row,payload||{}):row);
+        }else if(item.method==='DELETE'){
+          rows=rows.filter(row=>!offlineFilterMatch(row,mutationUrl.searchParams));
+        }
+      }
+      return JSON.stringify(wasArray?rows:(rows[0]??null));
+    }catch{return text;}
+  }
+  function offlineQueueBody(url,method,body){
+    if(method!=='POST'||typeof body!=='string'||!url.pathname.startsWith('/rest/v1/'))return body;
+    if(url.pathname.includes('/rpc/'))return body;
+    try{
+      const parsed=JSON.parse(body),table=url.pathname.split('/').pop();
+      const noIdTables=['school_profiles','school_user_roles','school_staff_directory'];
+      if(noIdTables.includes(table))return body;
+      const addId=row=>row&&typeof row==='object'&&!row.id?Object.assign({id:uid()},row):row;
+      return JSON.stringify(Array.isArray(parsed)?parsed.map(addId):addId(parsed));
+    }catch{return body;}
+  }
+  async function offlineFirstFetch(input,init={}){
+    const requestUrl=typeof input==='string'?input:input.url,method=String(init.method||(typeof input!=='string'&&input.method)||'GET').toUpperCase();
+    if(!isSupabaseApiUrl(requestUrl))return nativeFetch(input,init);
+    const url=new URL(requestUrl),storageSign=url.pathname.includes('/storage/v1/object/sign/');
+    if(method==='GET'||method==='HEAD'){
+      const cacheKey=offlineScope()+method+'|'+requestUrl;
+      if(!navigator.onLine){
+        const cached=await offlineDbGet('responses',cacheKey);
+        if(!cached)return new Response(JSON.stringify({message:'This view has not been cached on this device yet. Open it once while online.'}),{status:503,headers:{'Content-Type':'application/json'}});
+        let body=cached.body;
+        if(typeof body==='string'&&method==='GET'&&!storageSign)body=await applyOfflineQueueToResponse(requestUrl,body);
+        return new Response(method==='HEAD'?null:body,{status:cached.status||200,headers:cached.headers||{'Content-Type':'application/json'}});
+      }
+      try{
+        const response=await nativeFetch(input,init);
+        if(response.ok&&!storageSign&&method==='GET'){
+          const cloned=response.clone(),body=await cloned.text(),headers={};
+          cloned.headers.forEach((value,key)=>{if(['content-type','content-range','accept-ranges','cache-control'].includes(key.toLowerCase()))headers[key]=value;});
+          await offlineDbPut('responses',cacheKey,{body,status:response.status,headers,savedAt:Date.now()});
+        }
+        return response;
+      }catch(error){
+        const cached=await offlineDbGet('responses',cacheKey);
+        if(cached){let body=cached.body;if(typeof body==='string')body=await applyOfflineQueueToResponse(requestUrl,body);return new Response(body,{status:cached.status||200,headers:cached.headers||{'Content-Type':'application/json'}});}
+        throw error;
+      }
+    }
+    if(method==='OPTIONS')return nativeFetch(input,init);
+    if(navigator.onLine){
+      try{
+        const response=await nativeFetch(input,init);
+        if(response.ok&&method!=='GET')await clearOfflineResponseCache();
+        return response;
+      }catch(error){
+        if(!url.pathname.startsWith('/rest/v1/')&&!url.pathname.startsWith('/storage/v1/object/'))throw error;
+      }
+    }
+    if(storageSign||url.pathname.includes('/rest/v1/rpc/'))return new Response(JSON.stringify({message:'This action needs a live connection. It has not been queued.'}),{status:503,headers:{'Content-Type':'application/json'}});
+    const headers=new Headers(init.headers||(typeof input!=='string'?input.headers:undefined)),body=offlineQueueBody(url,method,init.body??null);
+    const allowedHeaders={};
+    ['content-type','prefer','accept','accept-profile','content-profile','range','x-upsert','cache-control','apikey'].forEach(name=>{const value=headers.get(name);if(value)allowedHeaders[name]=value;});
+    const queueItem={id:uid(),userId:session?.user?.id||'',url:requestUrl,method,body,headers:allowedHeaders,createdAt:Date.now()};
+    await offlineDbPut('queue',queueItem.id,queueItem);
+    const prefer=headers.get('Prefer')||'';
+    let responseBody='',status=method==='POST'?201:204;
+    if(method==='POST'&&url.pathname.startsWith('/rest/v1/')&&prefer.includes('return=representation')){
+      let value=body;try{value=JSON.parse(body);}catch{}
+      const rows=Array.isArray(value)?value:[value];
+      responseBody=headers.get('Accept')?.includes('vnd.pgrst.object')?JSON.stringify(rows[0]||{}):JSON.stringify(rows);
+    }else if(url.pathname.startsWith('/storage/v1/object/')){
+      responseBody=JSON.stringify({Key:url.pathname.split('/').slice(-2).join('/')});
+    }
+    await clearOfflineResponseCache();
+    return new Response(responseBody,{status,headers:{'Content-Type':'application/json'}});
+  }
+  async function flushOfflineQueue(){
+    if(!navigator.onLine||!session?.user?.id)return 0;
+    const queued=(await offlineDbAll('queue')).filter(item=>item.userId===session.user.id).sort((a,b)=>a.createdAt-b.createdAt);
+    let synced=0;
+    for(const item of queued){
+      try{
+        const headers=new Headers(item.headers||{});
+        headers.set('apikey',prefs.supabaseKey||CONFIG.supabasePublishableKey);
+        headers.set('Authorization','Bearer '+session.access_token);
+        const response=await nativeFetch(item.url,{method:item.method,headers,body:item.body});
+        if(response.ok||response.status===409){await offlineDbDelete('queue',item.id);synced++;}
+        else if(response.status===401||response.status>=500)break;
+        else{item.lastError='Server rejected this queued change ('+response.status+').';await offlineDbPut('queue',item.id,item);break;}
+      }catch{break;}
+    }
+    if(synced)await clearOfflineResponseCache();
+    return synced;
+  }
+  function updateOfflineStatus(){
+    const label=$('#offline-status');if(!label)return;
+    if(!navigator.onLine){label.hidden=false;label.textContent='Offline · cached workspace';label.title='Cloud changes are stored on this device and will sync when the connection returns.';}
+    else{label.hidden=true;label.textContent='';}
+  }
+  function registerOfflineSupport(){
+    updateOfflineStatus();
+    window.addEventListener('offline',updateOfflineStatus);
+    window.addEventListener('online',async()=>{
+      updateOfflineStatus();
+      const synced=await flushOfflineQueue();
+      if(synced){toast(synced+' offline change'+(synced===1?'':'s')+' synced.');await renderPage();}
+    });
+    if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(error=>console.warn('Offline app shell could not be registered:',error));
+  }
   function initSupabase(){
     try{
       const projectUrl=prefs.supabaseUrl||CONFIG.supabaseUrl;
       const publishableKey=prefs.supabaseKey||CONFIG.supabasePublishableKey;
       if(window.supabase?.createClient && projectUrl && publishableKey){
-        supa=window.supabase.createClient(projectUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+        supa=window.supabase.createClient(projectUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:offlineFirstFetch}});
         $('#auth-connection-note').textContent='Secure student sign-in is ready.';
         supa.auth.onAuthStateChange((_event,newSession)=>{
           if(newSession){session=newSession;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');showShell();}
@@ -215,7 +416,7 @@
     $('#auth-switch').addEventListener('click',()=>setAuthMode(!authIsSignup));
     $('#auth-form').addEventListener('submit',handleAuthSubmit);
     $('#google-signin')?.addEventListener('click',handleGoogleSignIn);
-    startReminderMonitor();startAlarmMonitor();
+    startReminderMonitor();startAlarmMonitor();registerOfflineSupport();
     $('#demo-enter').addEventListener('click',()=>{isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};localStorage.setItem('lodha_inspiro_demo','1');showShell();toast('Demo workspace ready. Your changes stay in this browser.');});
     $('#mobile-menu').addEventListener('click',toggleMobileSidebar);$('#mobile-scrim').addEventListener('click',closeMobileSidebar);
     $('#sidebar-collapse').addEventListener('click',()=>$('#sidebar').classList.toggle('collapsed'));
@@ -281,7 +482,7 @@
   function closeMobileSidebar(){$('#sidebar').classList.remove('mobile-open');$('#mobile-scrim').classList.remove('visible');}
   let shortcutPrefixAt=0;
   function showKeyboardShortcuts(){
-    modal('Keyboard shortcuts',`<div class="shortcut-list">
+    modal('Keyboard shortcuts',\`<div class="shortcut-list">
       <div><span>Open workspace search</span><kbd>Ctrl K</kbd></div>
       <div><span>Quick search</span><kbd>/</kbd></div>
       <div><span>Show shortcuts</span><kbd>?</kbd></div>
@@ -290,8 +491,12 @@
       <div><span>Go to AI study tools</span><kbd>G</kbd> <kbd>A</kbd></div>
       <div><span>Go to Planner</span><kbd>G</kbd> <kbd>P</kbd></div>
       <div><span>Go to File Manager</span><kbd>G</kbd> <kbd>F</kbd></div>
+      <div><span>Go to Classwork / Classrooms</span><kbd>G</kbd> <kbd>C</kbd></div>
+      <div><span>Go to Notebooks</span><kbd>G</kbd> <kbd>N</kbd></div>
+      <div><span>Go to School Mail</span><kbd>G</kbd> <kbd>L</kbd></div>
+      <div><span>Go to Settings</span><kbd>G</kbd> <kbd>S</kbd></div>
       <p class="tiny muted">Shortcuts are paused while you type in an input, editor or text area.</p>
-    </div>`,{footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
+    </div>\`,{footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
   }
   function handleGlobalKeys(event){
     const target=event.target;
@@ -304,7 +509,7 @@
     if(event.key==='?'){event.preventDefault();showKeyboardShortcuts();return;}
     if(shortcutPrefixAt&&Date.now()-shortcutPrefixAt<1200){
       const key=event.key.toLowerCase();shortcutPrefixAt=0;
-      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',f:'files'};
+      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings'};
       if(pages[key]){event.preventDefault();navigate(pages[key]);}
       return;
     }
