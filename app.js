@@ -1333,7 +1333,7 @@
       if(legacy.error&&school.error)errorText=legacy.error.message+'; '+school.error.message;
       rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     }
-    const releaseNotes=[{title:'Lodha Inspiro 3.4.0 is now available',body:'This release packages server-enforced school roles, private authorization helpers, consolidated row-level security policies and hardened database function search paths.',created_at:'2026-12-21T08:00:00.000Z'},{title:'Role-based school access',body:'School roles are stored in the database, not editable profile metadata. Admins manage staff roles and school announcements through database-enforced permissions.',created_at:'2026-12-21T08:05:00.000Z'},{title:'Database security hardening',body:'The 3.3 and 3.4 migrations move internal authorization helpers into a private schema and pin search paths on trigger routines.',created_at:'2026-12-21T08:10:00.000Z'}];
+    const releaseNotes=[{title:'Lodha Inspiro 4.0.0 is now available',body:'This release packages server-enforced school roles, private authorization helpers, consolidated row-level security policies and hardened database function search paths.',created_at:'2026-12-21T08:00:00.000Z'},{title:'Role-based school access',body:'School roles are stored in the database, not editable profile metadata. Admins manage staff roles and school announcements through database-enforced permissions.',created_at:'2026-12-21T08:05:00.000Z'},{title:'Database security hardening',body:'The 4.0.0 security migrations move internal authorization helpers into a private schema and pin search paths on trigger routines.',created_at:'2026-12-21T08:10:00.000Z'}];
     rows=[...releaseNotes.map(x=>({...x,source:'release'})),...rows];
     rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
@@ -1531,7 +1531,7 @@
           if(file)await addSourceFile(nb,file);else if(text.trim())await addNotebookSource(nb,{title,textContent:text,mimeType:'text/plain'});else throw new Error('Choose a file or paste some text.');closeModal();break;
         }
         case'save-note':await createOrUpdateNote({id:$('#note-id').value||null,title:$('#note-title').value,content:$('#note-content').value});closeModal();break;
-        case'submit-assignment':await saveSubmission($('#assignment-id').value,$('#assignment-response').value);closeModal();break;
+        case'submit-assignment':await openSubmitAssignmentModal(id);break;
         case'create-classroom-course':{
           if(!isLive())throw new Error('Course publishing requires a signed-in teacher account.');
           const role=await getSchoolRole();
