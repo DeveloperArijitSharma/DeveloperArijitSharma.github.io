@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '4.0.0-dev';
+  const APP_VERSION = '4.0.0';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -781,7 +781,7 @@
     const unread=mail.filter(x=>!x.read_at).length;
     const activeAlarms=alarms.filter(x=>x.enabled);
     const releaseNotes=[
-      {title:'Lodha Inspiro 3.4.0 is here',body:'School access controls and database security hardening are now packaged through the 3.3 and 3.4 migration set.',tag:'VERSION 3.0.2'},
+      {title:'Lodha Inspiro 4.0.0 is here',body:'School access controls and database security hardening are now packaged through the 3.3 and 3.4 migration set.',tag:'VERSION 4.0.0'},
       {title:'Role-based school access',body:'School roles are enforced by server-side policies, with private authorization helpers and scoped staff permissions.',tag:'AI RELIABILITY'},
       {title:'Hardened database routines',body:'Security-sensitive database routines use a pinned search path, reducing exposure to search-path manipulation.',tag:'AI SETTINGS'}
     ];
