@@ -129,3 +129,19 @@ The 3.0.0 web UI uses compact form actions, responsive mobile layouts, grouped n
 ## Lodha Inspiro 3.0.2
 
 This release adds automatic AI provider failover between Groq and Gemini. When the selected provider returns a quota or rate-limit error, the app can retry the request with the other configured provider, update the active provider after a successful fallback, and remember the preference. Automatic fallback can be enabled or disabled in Settings → AI assistant. Both provider keys are needed for backup switching; one key still works on its own without a backup.
+
+
+## Lodha Inspiro 3.3.0–3.4.0
+
+This milestone packages the school authorization and database hardening work. The existing Parent overview and School administration screens use server-enforced roles and linked-account RPCs. The v3.3 migration moves authorization helpers into the non-exposed `private` schema, tightens school-role, staff-directory, announcement, profile, classroom, file and call policies, and removes the old public helper functions. The v3.4 migration pins the search path on file-manager trigger routines.
+
+### Migration order
+
+Apply these in order after the base schema and earlier feature migrations:
+1. `database/lodha-inspiro-v3-features.sql`
+2. `database/lodha-inspiro-v3.1-mail-alarms.sql`
+3. `database/lodha-inspiro-v3.2-security-hardening.sql`
+4. `database/lodha-inspiro-v3.3-private-helpers.sql`
+5. `database/lodha-inspiro-v3.4-search-path.sql`
+
+A combined copy is available at `database/lodha-inspiro-v3.3-v3.4-release.sql`. Do not apply both the combined file and the two individual migrations. The SQL files being present in GitHub does not mean they have been applied to the connected Supabase project. After applying them, verify role access and run Supabase database security/performance advisors.
