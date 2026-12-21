@@ -1,13 +1,14 @@
 {
   "name": "Lodha Inspiro Web",
-  "version": "3.0.2",
+  "version": "3.4.0",
   "source": "Lodha-Inspiro-Source-Code",
   "sourceBranch": "main",
   "githubBranch": "main",
   "releaseDate": "2026-12-21",
   "releaseNotes": [
-    "Automatic Groq and Gemini provider failover on quota and rate limits",
-    "Configurable automatic fallback in AI assistant settings",
-    "Improved AI key availability checks"
+    "School roles enforced by database policies and private authorization helpers",
+    "Consolidated row-level security policies for school, classroom, parent and call features",
+    "Pinned search paths on file manager trigger routines",
+    "Documented ordered v3.3 and v3.4 database migration path"
   ]
 }
