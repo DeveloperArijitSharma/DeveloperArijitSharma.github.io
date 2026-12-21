@@ -81,8 +81,8 @@ test('mail form submission has one reachable compose-mail handler', () => {
   assert.match(handler, /case'compose-mail':await sendSchoolMail\(form\);break;/);
 });
 
-const storageSecurity = readFileSync(new URL('../database/lodha-inspiro-4.1.0-storage-role-security.sql', import.meta.url), 'utf8');
-const profileSecurity = readFileSync(new URL('../database/lodha-inspiro-4.1.0-profile-identity-security.sql', import.meta.url), 'utf8');
+const storageSecurity = readFileSync(new URL('../database/lodha-inspiro-4.0.0-storage-role-security.sql', import.meta.url), 'utf8');
+const profileSecurity = readFileSync(new URL('../database/lodha-inspiro-4.0.0-profile-identity-security.sql', import.meta.url), 'utf8');
 
 test('storage object authorization uses database-backed school roles', () => {
   assert.match(storageSecurity, /private\.is_school_staff\(\)/);
