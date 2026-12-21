@@ -69,6 +69,45 @@ test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
       assert.equal(actualHeading, expectedHeading, `the ${pageId} page should render`);
     }
 
+    // Audit every main workspace page at phone, tablet, laptop and desktop widths.
+    const auditWidths = [360, 390, 768, 1024, 1440];
+    for (const [pageId] of pages) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator('.nav-item[data-page="' + pageId + '"]').click();
+      await page.waitForFunction(() => {
+        const root = document.querySelector('#page-content');
+        return root && !root.querySelector('.page-loading') && !!root.querySelector('.page-heading h1');
+      }, null, { timeout: 15000 });
+      for (const width of auditWidths) {
+        await page.setViewportSize({ width, height: 900 });
+        const audit = await page.evaluate(() => {
+          const root = document.querySelector('#page-content');
+          const viewportWidth = document.documentElement.clientWidth;
+          const rootRect = root.getBoundingClientRect();
+          const buttons = [...(root.querySelectorAll('button') || [])]
+            .filter(button => button.getClientRects().length > 0)
+            .filter(button => ![...function* (el) { for (let node = el.parentElement; node && node !== root; node = node.parentElement) yield node; }(button)].some(node => {
+              const style = getComputedStyle(node);
+              return node.scrollWidth > node.clientWidth + 1 && /(auto|scroll)/.test(style.overflowX);
+            }))
+            .map(button => { const rect = button.getBoundingClientRect(); return { left: rect.left, right: rect.right, text: button.innerText }; });
+          const badFeaturePanelChildren = [...root.querySelectorAll('.feature-form-panel')].flatMap(panel => {
+            const panelRect = panel.getBoundingClientRect();
+            return [...panel.children]
+              .filter(child => !child.matches('.panel-header,.feature-form,.panel-body,.feature-list'))
+              .filter(child => child.getClientRects().length > 0)
+              .map(child => ({ tag: child.tagName, className: child.className, left: child.getBoundingClientRect().left, right: child.getBoundingClientRect().right, panelLeft: panelRect.left, panelRight: panelRect.right }))
+              .filter(item => item.left < item.panelLeft + 6 || item.right > item.panelRight - 6);
+          });
+          return { viewportWidth, documentWidth: document.documentElement.scrollWidth, rootWidth: rootRect.width, rootScrollWidth: root.scrollWidth, rootClientWidth: root.clientWidth, overflowingButtons: buttons.filter(button => button.left < rootRect.left - 1 || button.right > viewportWidth + 1), badFeaturePanelChildren };
+        });
+        assert.ok(audit.documentWidth <= audit.viewportWidth + 1, pageId + ' document overflows at ' + width + 'px: ' + JSON.stringify(audit));
+        assert.ok(audit.rootScrollWidth <= audit.rootClientWidth + 1, pageId + ' content overflows at ' + width + 'px: ' + JSON.stringify(audit));
+        assert.deepEqual(audit.overflowingButtons, [], pageId + ' has clipped buttons at ' + width + 'px: ' + JSON.stringify(audit.overflowingButtons));
+        assert.deepEqual(audit.badFeaturePanelChildren, [], pageId + ' has unpadded panel content at ' + width + 'px: ' + JSON.stringify(audit.badFeaturePanelChildren));
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
     // Demo mode must never expose administrator-only controls.
     await page.locator('.nav-item[data-page="admin"]').click();
     await page.locator('#page-content .key-warning').waitFor();
