@@ -1,0 +1,29 @@
+name: Lodha Inspiro 4.0.0 quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate JavaScript syntax
+        run: |
+          node --check app.js
+          node --check config.js
+      - name: Check release marker and browser-safe configuration
+        run: |
+          grep -q "APP_VERSION = '4.0.0-dev'" app.js
+          ! grep -Eiq 'service[_-]?role|sb_secret_' config.js
