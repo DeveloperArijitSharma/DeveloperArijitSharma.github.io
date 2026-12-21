@@ -274,3 +274,10 @@ test('form checkboxes do not inherit full-width text-field sizing', () => {
   assert.match(cssText, /\.alarm-days input\[type="checkbox"\]\{[^}]*width:1px!important/s);
   assert.match(cssText, /\.alarm-switch input\[type="checkbox"\]\{[^}]*width:0!important/s);
 });
+
+
+test('visually hidden file pickers cannot widen responsive settings pages', () => {
+  const cssText = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(cssText, /\.visually-hidden-input\{[^}]*width:1px!important/s);
+  assert.match(cssText, /\.visually-hidden-input\{[^}]*position:absolute!important/s);
+});
