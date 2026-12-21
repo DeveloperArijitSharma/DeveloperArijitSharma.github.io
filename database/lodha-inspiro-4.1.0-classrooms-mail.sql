@@ -435,3 +435,37 @@ using (
   coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
   and (select private.can_manage_classroom_course(course_id))
 );
+
+-- Allow verified school administrators to manage any classroom in their school.
+drop policy if exists "Teachers update their courses" on public.classroom_courses;
+create policy "Teachers and admins update classroom courses"
+on public.classroom_courses for update to authenticated
+using (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(id))
+)
+with check (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(id))
+);
+
+drop policy if exists "Teachers delete their courses" on public.classroom_courses;
+create policy "Teachers and admins delete classroom courses"
+on public.classroom_courses for delete to authenticated
+using (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(id))
+);
+
+drop policy if exists "Students and course teachers read submissions" on public.classroom_submissions;
+create policy "Classroom teachers and admins read submissions"
+on public.classroom_submissions for select to authenticated
+using (
+  student_id = (select auth.uid())
+  or exists (
+    select 1
+    from public.classroom_assignments a
+    where a.id = classroom_submissions.assignment_id
+      and (select private.can_manage_classroom_course(a.course_id))
+  )
+);
