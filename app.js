@@ -1115,12 +1115,8 @@
     const completedTests=tests.filter(x=>x.completed_at||x.score!==null&&x.score!==undefined);
     const unread=mail.filter(x=>!x.read_at).length;
     const activeAlarms=alarms.filter(x=>x.enabled);
-    const releaseNotes=[
-      {title:'Lodha Inspiro 4.0.0 is here',body:'School access controls and database security hardening are now packaged through the 3.3 and 3.4 migration set.',tag:'VERSION 4.0.0'},
-      {title:'Role-based school access',body:'School roles are enforced by server-side policies, with private authorization helpers and scoped staff permissions.',tag:'AI RELIABILITY'},
-      {title:'Hardened database routines',body:'Security-sensitive database routines use a pinned search path, reducing exposure to search-path manipulation.',tag:'AI SETTINGS'}
-    ];
-    const noticeHtml=(notices.length?notices.slice(0,3).map(n=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body||'')+'</p><small>'+fmtDate(n.created_at)+'</small></div></article>').join(''):releaseNotes.map(n=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body)+'</p><small>'+esc(n.tag)+'</small></div></article>').join(''));
+    currentAnnouncementRows=notices;
+    const noticeHtml=(notices.length?notices.slice(0,3).map((n,index)=>'<article class="notice-row"><span class="notice-dot"></span><div><strong>'+esc(n.title)+'</strong><p>'+esc(n.body||'')+'</p><small>'+fmtDate(n.created_at)+'</small><button class="text-button" data-action="open-announcement" data-id="'+index+'">Open announcement ↗</button></div></article>').join(''):'<div class="empty-state compact-empty"><h3>No school announcements</h3><p>New school-wide notices will appear here.</p></div>');
     root.innerHTML='<div class="page-wrap">'+
       '<div class="page-heading"><div><h1>Overview</h1><p>Your study status and the things that need your attention.</p></div><div class="heading-actions"><button class="button button-secondary button-small" data-action="show-shortcuts">'+icon('keyboard')+' Shortcuts</button><button class="button button-primary button-small" data-action="navigate-page" data-page="planner">'+icon('plus')+' Add reminder</button></div></div>'+
       '<div class="grid grid-4 overview-metrics">'+
