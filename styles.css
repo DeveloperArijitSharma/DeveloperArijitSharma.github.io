@@ -608,7 +608,7 @@ body.admin-mode .app-brand-text span{color:var(--brand)}
 @media(max-width:420px){.admin-metric-grid{grid-template-columns:1fr}}
 
 
-/* Lodha Inspiro 4.1.0 · responsive controls, forms, classroom and mail */
+/* Lodha Inspiro 4.2.0 · responsive controls, forms, classroom and mail */
 :where(*,*::before,*::after){box-sizing:border-box}
 :where(input,textarea,select,button){font:inherit;max-width:100%}
 .form-field,.form-stack,.panel,.panel-body,.page-wrap,.heading-actions,.feature-list-copy{min-width:0;max-width:100%}
@@ -727,7 +727,7 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
   input[type=file]::file-selector-button{padding:7px 8px;margin-right:5px}
 }
 
-/* 4.1.0 responsive display-state corrections */
+/* 4.2.0 responsive display-state corrections */
 .sidebar-collapse{display:inline-grid;place-items:center;align-self:center;width:40px;height:40px;flex:0 0 40px}
 .mobile-menu{display:none;place-items:center;align-self:center;width:40px;height:40px;flex:0 0 40px}
 .announcement-open-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;max-width:100%}
@@ -751,7 +751,7 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
 }
 
 
-/* 4.1.0.1 layout audit: restore consistent inner gutters on content panels. */
+/* 4.2.0.1 layout audit: restore consistent inner gutters on content panels. */
 .feature-form-panel > :not(.panel-header):not(.feature-form):not(.panel-body):not(.feature-list){
   min-width:0;
   max-width:calc(100% - 32px);
@@ -815,7 +815,7 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
 @media(max-width:580px){.announcement-open-card{padding:13px}}
 
 
-/* 4.1.0 responsive follow-up: prevent announcement actions from colliding with timestamps
+/* 4.2.0 responsive follow-up: prevent announcement actions from colliding with timestamps
    and restore predictable interior spacing in the parent/guardian panels. */
 .notice-row > div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
 .notice-row strong{display:block;max-width:100%;overflow-wrap:anywhere;line-height:1.45}
@@ -834,7 +834,7 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
 }
 
 
-/* 4.1.0 responsive audit repair: preserve native checkbox and radio sizing. */
+/* 4.2.0 responsive audit repair: preserve native checkbox and radio sizing. */
 input[type="checkbox"],input[type="radio"]{
   width:18px!important;
   min-width:18px!important;
@@ -950,4 +950,43 @@ input[type="checkbox"],input[type="radio"]{
   border:0!important;
   opacity:0!important;
   pointer-events:none!important;
+}
+
+
+/* Lodha Inspiro 4.2.0 · safe auth-card centering and Google sign-in feedback. */
+.auth-screen{
+  align-items:flex-start;
+  padding:clamp(16px,4vh,34px);
+  scroll-padding-block:18px;
+}
+.auth-card{
+  flex:0 0 auto;
+  margin-block:auto;
+}
+.auth-card #google-signin{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  width:100%;
+  min-height:48px;
+  margin-top:11px;
+}
+.auth-card #google-signin .google-glyph{flex:0 0 22px}
+.auth-card #google-signin:disabled{
+  cursor:wait;
+  opacity:.72;
+  transform:none;
+}
+.auth-card #google-signin[aria-busy="true"]{pointer-events:none}
+@media(max-width:580px){
+  .auth-screen{align-items:flex-start;padding:16px}
+  .auth-card{width:min(100%,430px);margin-block:auto}
+  .auth-brand{margin-bottom:26px}
+}
+@media(max-height:700px){
+  .auth-screen{padding-top:12px;padding-bottom:12px}
+  .auth-brand{margin-bottom:22px}
+  .auth-heading p{margin-bottom:18px}
+  .auth-footnote{margin-top:14px}
 }
