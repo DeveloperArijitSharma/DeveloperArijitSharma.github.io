@@ -1,9 +1,9 @@
-const CACHE_NAME='lodha-inspiro-shell-v410';
+const CACHE_NAME='lodha-inspiro-shell-v410-layout2';
 const APP_SHELL=[
   './',
   './index.html',
-  './styles.css',
-  './app.js?v=4.1.0',
+  './styles.css?v=4.1.0-layout2',
+  './app.js?v=4.1.0-layout2',
   './config.js',
   './manifest.webmanifest',
   './assets/brand/supabase-logo.svg',
