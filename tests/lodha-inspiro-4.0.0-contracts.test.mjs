@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const config = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
+
+test('4.0.0 development marker is consistent', () => {
+  assert.match(app, /APP_VERSION\s*=\s*'4\.0\.0-dev'/);
+  assert.match(html, /v4\.0\.0-dev/);
+  assert.match(html, /app\.js\?v=4\.0\.0-dev/);
+});
+
+test('a valid Supabase session takes priority over stale demo state', () => {
+  const bootStart = app.indexOf('async function boot()');
+  const authStart = app.indexOf('async function handleAuthSubmit', bootStart);
+  assert.notEqual(bootStart, -1);
+  const boot = app.slice(bootStart, authStart);
+  const sessionLookup = boot.indexOf('supa.auth.getSession()');
+  const demoFallback = boot.indexOf("localStorage.getItem('lodha_inspiro_demo')==='1'");
+  assert.ok(sessionLookup >= 0, 'boot must inspect the Supabase session');
+  assert.ok(demoFallback > sessionLookup, 'demo mode must only be considered after Supabase session lookup');
+});
+
+test('live role lookup validates the Auth user before reading the role', () => {
+  const start = app.indexOf('async function getSchoolRole()');
+  const end = app.indexOf('async function renderAdmin', start);
+  const fn = app.slice(start, end);
+  assert.match(fn, /supa\.auth\.getUser\(\)/);
+  assert.match(fn, /school_user_roles/);
+  assert.match(fn, /\.eq\('user_id',authData\.user\.id\)/);
+});
+
+test('workspace startup resolves roles and isolates demo users', () => {
+  const start = app.indexOf('function showShell()');
+  const end = app.indexOf('function toast(', start);
+  const fn = app.slice(start, end);
+  assert.match(fn, /schoolRole='student'/);
+  assert.match(fn, /getSchoolRole\(\)/);
+  assert.match(fn, /userId\(\)===activeUserId/);
+  assert.match(fn, /function showAuth\(\)[\s\S]*schoolRole='student'/);
+});
+
+test('admin staff assignment uses the atomic database RPC', () => {
+  assert.match(app, /supa\.rpc\('admin_upsert_school_staff'/);
+  assert.match(app, /case'refresh-school-access'/);
+});
+
+test('browser config contains no server-side Supabase secret', () => {
+  assert.doesNotMatch(config, /sb_secret_[A-Za-z0-9_-]+/);
+  assert.doesNotMatch(config, /service[_-]?role\s*[:=]\s*['"][^'"]+['"]/i);
+});
