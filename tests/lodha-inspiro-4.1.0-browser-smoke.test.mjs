@@ -121,8 +121,10 @@ test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
     await page.locator('#mobile-scrim').click({ force: true });
     await page.waitForFunction(() => !document.querySelector('#sidebar')?.classList.contains('mobile-open'));
 
-    // Explicitly check page overflow and clipped buttons on common device widths.
+    // Select the page at desktop width, then measure layout at each breakpoint.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator('.nav-item[data-page="classwork"]').click();
+    // Explicitly check page overflow and clipped buttons on common device widths.
     await page.locator('#page-content .page-heading h1').waitFor();
     for (const width of [360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
