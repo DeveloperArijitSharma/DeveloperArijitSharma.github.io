@@ -472,7 +472,8 @@
     const isAdmin=role==='admin';
     const refreshButton=isLive()?'<button class="button button-secondary button-small" data-action="refresh-school-access">'+icon('refresh')+' Refresh access</button>':'';
     const staffRows=staff.map(person=>'<div class="feature-list-row"><span class="feature-list-icon">'+icon('user')+'</span><span class="feature-list-copy"><strong>'+esc(person.display_name)+'</strong><small>'+esc(person.role_title||'School staff')+' · '+esc((person.subjects||[]).join(', '))+'</small></span></div>').join('')||'<p class="muted small">No staff profiles listed yet.</p>';
-    const noticeRows=announcements.map(notice=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(notice.title)+'</strong><small>'+esc(notice.body)+'</small><time>'+esc(fmtDate(notice.created_at))+'</time>'+(notice.attachment_name?'<small class="announcement-attachment">📎 '+esc(notice.attachment_name)+'</small>':'')+'</span></div>').join('')||'<p class="muted small">No school notices have been published.</p>';
+    const noticeAttachments=await Promise.all(announcements.map(notice=>createAnnouncementAttachmentLink(notice)));
+    const noticeRows=announcements.map((notice,index)=>'<div class="feature-list-row"><span class="feature-list-copy"><strong>'+esc(notice.title)+'</strong><small>'+esc(notice.body)+'</small><time>'+esc(fmtDate(notice.created_at))+'</time>'+(notice.attachment_name?'<small class="announcement-attachment">📎 '+esc(notice.attachment_name)+'</small>':'')+(noticeAttachments[index]||'')+'</span></div>').join('')||'<p class="muted small">No school notices have been published.</p>';
     root.innerHTML='<div class="page-wrap">'+
       pageHeading('School administration','School staff directory, role-based access and school-wide notices.',refreshButton)+
       (problem?'<div class="key-warning">'+(isLive()?'School administration could not verify your account: ':'Demo mode: ')+esc(problem)+'</div>':'')+
