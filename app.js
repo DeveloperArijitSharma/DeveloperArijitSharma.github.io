@@ -1357,6 +1357,112 @@
   }
 
   async function renderClasswork(root){
+    let courses=[],assignments=[],enrollments=[],announcements=[],teacherSubmissions=[],errorText='',rosterByCourse={};
+    if(isLive()){
+      try{
+        schoolRole=await getSchoolRole();
+        const courseResult=await supa.from('classroom_courses').select('*').order('created_at',{ascending:false});
+        if(courseResult.error)throw courseResult.error;
+        courses=courseResult.data||[];
+        const courseIds=courses.map(course=>course.id);
+        if(courseIds.length){
+          const [assignmentResult,enrollmentResult,announcementResult]=await Promise.all([
+            supa.from('classroom_assignments').select('*').in('course_id',courseIds).order('due_at',{ascending:true}),
+            supa.from('classroom_enrollments').select('id,course_id,student_id,joined_at').in('course_id',courseIds).order('joined_at',{ascending:true}),
+            supa.from('classroom_announcements').select('*').in('course_id',courseIds).order('created_at',{ascending:false})
+          ]);
+          if(assignmentResult.error)throw assignmentResult.error;
+          if(enrollmentResult.error)throw enrollmentResult.error;
+          if(announcementResult.error)throw announcementResult.error;
+          assignments=assignmentResult.data||[];
+          enrollments=enrollmentResult.data||[];
+          announcements=announcementResult.data||[];
+        }
+        const canManage=['teacher','coordinator','admin'].includes(schoolRole);
+        const managedCourses=courses.filter(course=>schoolRole==='admin'||course.teacher_id===userId());
+        if(canManage){
+          const ids=new Set(managedCourses.map(course=>course.id));
+          const assignmentIds=assignments.filter(item=>ids.has(item.course_id)).map(item=>item.id);
+          if(assignmentIds.length){
+            const submissionsResult=await supa.from('classroom_submissions').select('id,assignment_id,student_id,submitted_at,returned_at,text').in('assignment_id',assignmentIds).order('submitted_at',{ascending:false});
+            if(submissionsResult.error)throw submissionsResult.error;
+            teacherSubmissions=submissionsResult.data||[];
+          }
+          const studentIds=[...new Set(enrollments.filter(enrollment=>ids.has(enrollment.course_id)).map(enrollment=>enrollment.student_id))];
+          if(studentIds.length){
+            const profilesResult=await supa.from('school_profiles').select('user_id,display_name').in('user_id',studentIds);
+            if(profilesResult.error)throw profilesResult.error;
+            for(const course of managedCourses){
+              const rosterIds=enrollments.filter(item=>item.course_id===course.id).map(item=>item.student_id);
+              rosterByCourse[course.id]=rosterIds.map(id=>(profilesResult.data||[]).find(profile=>profile.user_id===id)).filter(Boolean);
+            }
+          }
+        }
+      }catch(error){errorText=error.message||'Classrooms could not be loaded.';}
+    }else{
+      courses=local.courses||[];
+      assignments=local.assignments||[];
+      enrollments=[];
+      announcements=[];
+    }
+    const canManage=isLive()&&['teacher','coordinator','admin'].includes(schoolRole);
+    const managedCourses=courses.filter(course=>canManage&&(schoolRole==='admin'||course.teacher_id===userId()));
+    const studentCourses=isLive()?courses.filter(course=>enrollments.some(item=>item.course_id===course.id&&item.student_id===userId())):[];
+    const visibleCourses=canManage?managedCourses:studentCourses;
+    const visibleCourseIds=new Set(visibleCourses.map(course=>course.id));
+    const visibleAssignments=assignments.filter(item=>visibleCourseIds.has(item.course_id));
+    const mine=submissionsForCurrentUser(enrollments);
+    function submissionsForCurrentUser(rows){
+      if(!isLive())return local.submissions||[];
+      return rows.filter(item=>item.student_id===userId());
+    }
+    const courseName=id=>courses.find(course=>course.id===id)?.name||'Classroom';
+    const assignmentRows=visibleAssignments.slice().sort((a,b)=>new Date(a.due_at||'2100-01-01')-new Date(b.due_at||'2100-01-01')).map(item=>{
+      const due=item.due_at?new Date(item.due_at):null;
+      const overdue=due&&due<new Date();
+      const submitted=mine.some(row=>row.assignment_id===item.id&&row.student_id===userId());
+      const responseCount=teacherSubmissions.filter(row=>row.assignment_id===item.id).length;
+      const state=submitted?'<span class="badge success">SUBMITTED</span>':overdue?'<span class="badge danger">OVERDUE</span>':'<span class="badge info">OPEN</span>';
+      const managed=canManage&&(schoolRole==='admin'||courses.find(course=>course.id===item.course_id)?.teacher_id===userId());
+      const action=managed
+        ?'<button class="button button-secondary button-small assignment-action" data-action="classwork-submissions" data-id="'+esc(item.id)+'">Review ('+responseCount+')</button>'
+        :'<button class="button button-secondary button-small assignment-action" data-action="submit-assignment" data-id="'+esc(item.id)+'">'+(submitted?'View / edit':'Open')+'</button>';
+      return '<article class="assignment-card"><div class="assignment-mark">'+icon('file-text')+'</div><div class="assignment-copy"><strong>'+esc(item.title)+'</strong><p>'+esc(item.description||'No additional instructions were provided.')+'</p><div class="assignment-meta"><span>'+esc(courseName(item.course_id))+'</span><span>·</span><span>'+icon('calendar')+' Due '+fmtDate(item.due_at)+'</span>'+(managed?'<span class="badge">'+responseCount+' RESPONSE'+(responseCount===1?'':'S')+'</span>':state)+'</div></div>'+action+'</article>';
+    }).join('');
+    const headerActions=canManage
+      ?'<button class="button button-secondary button-small" data-action="create-classroom-course">'+icon('plus')+' New class</button><button class="button button-primary button-small" data-action="create-classroom-assignment" '+(managedCourses.length?'':'disabled')+'>'+icon('file-plus')+' New assignment</button>'
+      :isLive()&&schoolRole==='student'
+        ?'<button class="button button-primary button-small" data-action="join-classroom">'+icon('plus')+' Join a class</button>'
+        :'<button class="button button-secondary button-small" data-action="refresh-page">'+icon('refresh')+' Refresh</button>';
+    const courseCards=visibleCourses.map(course=>{
+      const members=enrollments.filter(item=>item.course_id===course.id);
+      const managed=canManage&&(schoolRole==='admin'||course.teacher_id===userId());
+      const notices=announcements.filter(item=>item.course_id===course.id);
+      const roster=rosterByCourse[course.id]||[];
+      const announcementRows=notices.map(notice=>'<article class="classroom-announcement"><div class="classroom-announcement-copy"><strong>'+esc(notice.title)+'</strong><p>'+esc(notice.body)+'</p><small>'+esc(fmtTime(notice.created_at))+'</small>'+(notice.attachment_name?'<div class="classroom-attachment" data-classroom-file="'+esc(notice.attachment_path||'')+'">'+icon('paperclip')+' '+esc(notice.attachment_name)+' · '+fmtBytes(notice.attachment_size_bytes)+'</div>':'')+'</div></article>').join('');
+      const rosterHtml=managed
+        ?roster.map(profile=>'<span class="classroom-member" title="'+esc(profile.display_name||'Student')+'">'+esc(initials(profile.display_name||'Student'))+' '+esc(profile.display_name||'Student')+'</span>').join('')
+        :'<span class="muted tiny">'+members.length+' enrolled student'+(members.length===1?'':'s')+'</span>';
+      return '<section class="panel classroom-card"><div class="classroom-card-head"><div class="classroom-card-mark">'+icon('graduation-cap')+'</div><div class="classroom-card-title"><h3>'+esc(course.name)+'</h3><p>'+esc(course.section||'Class group')+(course.description?' · '+esc(course.description):'')+'</p></div><span class="badge">'+members.length+' STUDENT'+(members.length===1?'':'S')+'</span></div>'+
+        (managed?'<div class="class-code-row"><span>Class code</span><kbd>'+esc(course.class_code||'CODE PENDING')+'</kbd><button class="button button-ghost button-small" data-action="copy-text" data-value="'+esc(course.class_code||'')+'">'+icon('copy')+' Copy</button><button class="button button-secondary button-small" data-action="create-classroom-announcement" data-id="'+esc(course.id)+'">'+icon('megaphone')+' Post class notice</button></div>':'')+
+        '<div class="classroom-members"><strong>Class group</strong><div class="classroom-member-list">'+rosterHtml+'</div></div>'+
+        '<div class="classroom-class-notices"><div class="classroom-section-heading"><strong>Class announcements</strong><span>'+notices.length+' notice'+(notices.length===1?'':'s')+'</span></div>'+(announcementRows||'<p class="muted tiny">No announcements have been posted for this class.</p>')+'</div></section>';
+    }).join('');
+    const assignmentPanel=assignmentRows||'<div class="empty-state compact-empty"><div class="empty-state-icon">'+icon('clipboard-list')+'</div><h3>No assignments yet</h3><p>'+(canManage?'Publish an assignment for one of your classes.':'Your enrolled classes do not have assignments yet.')+'</p></div>';
+    root.innerHTML='<div class="page-wrap classroom-page">'+pageHeading('Classrooms',canManage?'Create class groups, share class-only announcements and review student work.':'Join your classes, follow class announcements and complete assignments.',headerActions)+
+      (errorText?'<div class="key-warning">'+esc(errorText)+'</div>':'')+
+      '<section class="panel classroom-intro"><div><span class="eyebrow">YOUR CLASS GROUPS</span><h2>'+(visibleCourses.length)+' active class'+(visibleCourses.length===1?'':'es')+'</h2><p>'+(canManage?'Share the class code with students. Only enrolled students and class teachers can see this class feed.':'Join with the code supplied by your teacher to see the class feed and assignments.')+'</p></div>'+(isLive()&&schoolRole==='student'?'<button class="button button-primary" data-action="join-classroom">'+icon('plus')+' Join classroom</button>':'')+'</section>'+
+      '<div class="classroom-grid">'+(courseCards||'<section class="panel classroom-empty">'+emptyState('graduation-cap',canManage?'No classes created yet':'You have not joined a class yet',canManage?'Create a class to generate a private join code.':'Ask your teacher for a class code, then use Join a class.')+'</section>')+'</div>'+
+      '<section class="panel classroom-assignments-panel"><div class="panel-header"><div><div class="panel-title">'+(canManage?'Assignments across your classes':'Your assignments')+'</div><div class="panel-subtitle">'+visibleAssignments.length+' assignment'+(visibleAssignments.length===1?'':'s')+'</div></div></div>'+assignmentPanel+'</section></div>';
+    const attachmentNodes=$$('[data-classroom-file]',root);
+    for(const node of attachmentNodes){
+      const path=node.dataset.classroomFile;
+      if(!path||!isLive())continue;
+      const {data,error}=await supa.storage.from('file-manager').createSignedUrl(path,300);
+      if(!error&&data?.signedUrl)node.innerHTML='<a href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">'+icon('paperclip')+' '+node.textContent.trim()+'</a>';
+    }
+  }
+  async function saveSubmission(assignmentId,text){
     let courses=local.courses||[],assignments=local.assignments||[],submissions=local.submissions||[],teacherSubmissions=[],errorText='';
     if(isLive()){
       try{
@@ -1619,6 +1725,19 @@
   function openCreateNotebookModal(){modal('Create notebook',`<form data-form="create-notebook" id="create-notebook-form" class="form-stack"><div class="form-field"><label for="new-notebook-title">Notebook name</label><input id="new-notebook-title" class="text-input" placeholder="e.g. Biology · Chapter 5" maxlength="80" required autofocus></div><div class="form-field"><label for="new-notebook-summary">Description <span class="muted">(optional)</span></label><input id="new-notebook-summary" class="text-input" placeholder="What are you studying?"></div></form>`,{footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="create-notebook-form" type="submit">Create notebook</button>`});}
   function openAddSourceModal(){modal('Add notebook source',`<form data-form="create-source" id="create-source-form" class="form-stack"><div class="form-field"><label for="source-file">Upload a source file</label><input id="source-file" type="file" class="text-input" accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"><span class="hint">TXT, Markdown and text-based PDF. Maximum 10 MB.</span></div><div class="divider"></div><div class="form-field"><label for="source-title">Or paste text</label><input id="source-title" class="text-input" placeholder="Source title (e.g. Class notes)"></div><div class="form-field"><textarea id="source-text" class="textarea-input" placeholder="Paste your study notes or reference text here…"></textarea></div></form>`,{footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="create-source-form" type="submit">Add source</button>`});}
   function openCreateNoteModal(note=null){modal(note?'Edit note':'New note',`<form data-form="save-note" id="save-note-form" class="form-stack"><input type="hidden" id="note-id" value="${esc(note?.id||'')}"><div class="note-editor"><input id="note-title" value="${esc(note?.title||'')}" placeholder="Untitled note" required><textarea id="note-content" placeholder="Write your notes here…">${esc(note?.content||'')}</textarea></div></form>`,{wide:true,footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="save-note-form" type="submit">Save note</button>`});}
+  async function openJoinClassroomModal(){
+    if(!isLive())throw new Error('Joining classrooms requires a signed-in student account.');
+    const role=await getSchoolRole();if(role!=='student')throw new Error('Only student accounts can join a class with a code.');
+    modal('Join a classroom','<form data-form="join-classroom" id="join-classroom-form" class="form-stack"><div class="form-field"><label for="classroom-join-code">Class code</label><input id="classroom-join-code" class="text-input" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="Example: A1B2C3D4E5" required></div><p class="hint">Your teacher provides this code. Joining gives you access to that class and its announcements.</p></form>',{footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit" form="join-classroom-form">Join class</button>'});
+  }
+  async function openCreateClassroomAnnouncementModal(courseId){
+    if(!isLive())throw new Error('Class announcements require a signed-in teacher.');
+    const role=await getSchoolRole();if(!['teacher','coordinator','admin'].includes(role))throw new Error('Only teachers can publish class announcements.');
+    const {data:course,error}=await supa.from('classroom_courses').select('id,name,teacher_id').eq('id',courseId).single();
+    if(error)throw error;
+    if(course.teacher_id!==userId()&&role!=='admin')throw new Error('You can only post to your own classes.');
+    modal('Post a class announcement','<form data-form="create-classroom-announcement" id="classroom-announcement-form" class="form-stack"><input type="hidden" id="classroom-announcement-course" value="'+esc(course.id)+'"><div class="form-field"><label>Class</label><input class="text-input" value="'+esc(course.name)+'" disabled></div><div class="form-field"><label for="classroom-announcement-title">Title</label><input id="classroom-announcement-title" class="text-input" maxlength="140" required></div><div class="form-field"><label for="classroom-announcement-body">Announcement</label><textarea id="classroom-announcement-body" class="textarea-input" rows="5" maxlength="5000" required></textarea></div><div class="form-field"><label for="classroom-announcement-file">Attachment (optional)</label><input id="classroom-announcement-file" class="text-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp"><span class="hint">Up to 20 MB. Only members of this class can open the attachment.</span></div></form>',{wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit" form="classroom-announcement-form">Publish to class</button>'});
+  }
   async function openCreateClassroomCourseModal(){
     const role=await getSchoolRole();
     if(!['teacher','coordinator','admin'].includes(role))throw new Error('Only teachers and school coordinators can publish courses.');
@@ -1741,6 +1860,8 @@
         case'sign-out':await signOut();break;
         case'clear-local-data':if(confirm('Clear all browser-only demo notebooks, files, chats and preferences? This does not delete anything from Supabase.')){localStorage.removeItem(STORE_KEY);local=seedData();saveLocal();selectedNotebook=null;selectedChat=null;toast('Local demo data reset.');await renderPage();}break;
         case'create-classroom-course':await openCreateClassroomCourseModal();break;
+        case'join-classroom':await openJoinClassroomModal();break;
+        case'create-classroom-announcement':await openCreateClassroomAnnouncementModal(id);break;
         case'create-classroom-assignment':await openCreateClassroomAssignmentModal();break;
         case'classwork-submissions':await openClassroomSubmissionsModal(id);break;
         case'submit-assignment':await openSubmitAssignmentModal(id);break;
@@ -1762,6 +1883,32 @@
         }
         case'save-note':await createOrUpdateNote({id:$('#note-id').value||null,title:$('#note-title').value,content:$('#note-content').value});closeModal();break;
         case'submit-assignment':await saveSubmission($('#assignment-id').value,$('#assignment-response').value);closeModal();break;
+        case'join-classroom':{
+          if(!isLive())throw new Error('Joining a classroom requires a live student account.');
+          const code=$('#classroom-join-code').value.trim().toUpperCase();
+          if(!code)throw new Error('Enter the class code from your teacher.');
+          const {data,error}=await supa.rpc('join_classroom_by_code',{p_join_code:code});
+          if(error)throw error;
+          closeModal();toast('You joined '+(Array.isArray(data)?data[0]?.course_name:'your classroom')+'.');await renderPage();break;
+        }
+        case'create-classroom-announcement':{
+          if(!isLive())throw new Error('Class announcements require a signed-in teacher account.');
+          const role=await getSchoolRole();if(!['teacher','coordinator','admin'].includes(role))throw new Error('Only teachers can publish class announcements.');
+          const courseId=$('#classroom-announcement-course').value,title=$('#classroom-announcement-title').value.trim(),body=$('#classroom-announcement-body').value.trim(),file=$('#classroom-announcement-file')?.files?.[0]||null;
+          if(!courseId||!title||!body)throw new Error('Enter a class, title and announcement.');
+          if(file&&file.size>20*1024*1024)throw new Error('The classroom attachment must be 20 MB or smaller.');
+          let attachment={};
+          if(file){
+            if(!/\.(pdf|doc|docx|ppt|pptx|xls|xlsx|txt|png|jpe?g|webp)$/i.test(file.name))throw new Error('Choose a PDF, Office document, text file or image.');
+            const path='school/classrooms/'+courseId+'/'+userId()+'/'+uid()+'_'+safeFileName(file.name);
+            const {error:uploadError}=await supa.storage.from('file-manager').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+            if(uploadError)throw uploadError;
+            attachment={attachment_path:path,attachment_name:file.name,attachment_mime_type:file.type||'application/octet-stream',attachment_size_bytes:file.size};
+          }
+          const {error}=await supa.from('classroom_announcements').insert({course_id:courseId,created_by:userId(),title,body,...attachment});
+          if(error){if(attachment.attachment_path)await supa.storage.from('file-manager').remove([attachment.attachment_path]);throw error;}
+          closeModal();toast('Class announcement published.');await renderPage();break;
+        }
         case'create-classroom-course':{
           if(!isLive())throw new Error('Course publishing requires a signed-in teacher account.');
           const role=await getSchoolRole();
