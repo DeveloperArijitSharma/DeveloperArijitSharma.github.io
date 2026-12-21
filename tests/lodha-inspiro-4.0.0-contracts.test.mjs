@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
+const browserSmoke = readFileSync(new URL('./lodha-inspiro-4.0.0-browser-smoke.test.mjs', import.meta.url), 'utf8');
 
 test('4.0.0 release marker is consistent', () => {
   assert.match(app, /APP_VERSION\s*=\s*'4\.0\.0'/);
@@ -128,4 +129,9 @@ test('teacher announcements accept file attachments and publish metadata', () =>
   assert.match(app, /attachment_path:path,attachment_name:file\.name/);
   assert.match(app, /createSignedUrl\(announcement\.attachment_path,300\)/);
   assert.match(app, /announcement\.attachment_name/);
+});
+
+
+test('browser smoke test selects one unambiguous create-chat action', () => {
+  assert.match(browserSmoke, /locator\('\[data-action="create-chat"\]'\)\.first\(\)\.click\(\)/);
 });
