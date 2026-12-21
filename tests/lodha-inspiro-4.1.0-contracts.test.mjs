@@ -3,9 +3,24 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
 const browserSmoke = readFileSync(new URL('./lodha-inspiro-4.1.0-browser-smoke.test.mjs', import.meta.url), 'utf8');
+
+
+test('announcement timestamps and open actions render on separate readable lines', () => {
+  assert.match(app, /<small>\x27\+fmtDate\(n\.created_at\)\+\x27<\/small><button class="text-button"/);
+  assert.match(styles, /\.notice-row small\{display:block;margin-top:5px/);
+  assert.match(styles, /\.notice-row \.text-button\{display:inline-flex[\s\S]*?margin-top:7px/);
+});
+
+test('parent and guardian panels keep consistent inner spacing', () => {
+  assert.match(app, /class="panel-body family-panel-body"/);
+  assert.match(styles, /\.family-link-panel > \.family-panel-body\{padding:16px 18px 18px\}/);
+  assert.match(styles, /\.family-link-panel > \.panel-header\{padding:16px 18px\}/);
+  assert.match(styles, /\.family-link-panel \.family-panel-body p\{width:100%;overflow-wrap:anywhere\}/);
+});
 
 test('4.1.0 release marker is consistent', () => {
   assert.match(app, /APP_VERSION\s*=\s*'4\.1\.0'/);
