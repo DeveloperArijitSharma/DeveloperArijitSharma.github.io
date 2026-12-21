@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '4.1.0';
+  const APP_VERSION = '4.2.0';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -529,8 +529,47 @@
 
   async function handleGoogleSignIn(){
     if(!supa){toast('Google sign-in needs the connected Supabase project.','error');return;}
-    try{const {error}=await supa.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});if(error)throw error;}
-    catch(error){toast(error.message||'Google sign-in could not start.','error');}
+    const button=$('#google-signin');
+    if(button?.disabled)return;
+    const originalHtml=button?.innerHTML||'Continue with Google';
+    if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…';}
+    try{
+      const projectUrl=prefs.supabaseUrl||CONFIG.supabaseUrl;
+      const redirectTo=new URL(window.location.pathname,window.location.origin).toString();
+      const {data,error}=await supa.auth.signInWithOAuth({
+        provider:'google',
+        options:{
+          redirectTo,
+          skipBrowserRedirect:true,
+          queryParams:{prompt:'select_account'}
+        }
+      });
+      if(error)throw error;
+      if(!data?.url)throw new Error('Supabase did not return a Google authorization URL.');
+      const authorizationUrl=new URL(data.url);
+      if(authorizationUrl.origin!==new URL(projectUrl).origin){
+        throw new Error('Google sign-in returned an unexpected authorization address.');
+      }
+      window.location.assign(authorizationUrl.href);
+    }catch(error){
+      const message=String(error?.message||'Google sign-in could not start.');
+      if(/provider is not enabled|unsupported provider/i.test(message)){
+        modal('Google sign-in is disabled',
+          '<div class="form-stack"><p>The application reached Supabase successfully, but Google sign-in is disabled for this project.</p>'+
+          '<ol><li>Open <strong>Authentication → Sign In / Providers → Google</strong> in the Supabase dashboard.</li>'+
+          '<li>Enable Google and enter the Google OAuth Web Client ID and Client Secret there. Do not put the secret in app.js or config.js.</li>'+
+          '<li>In Google Cloud, add <code>https://orsarmmwvjkltpditpnt.supabase.co/auth/v1/callback</code> as an authorised redirect URI and <code>https://developerarijitsharma.github.io</code> as an authorised JavaScript origin.</li>'+
+          '<li>In Supabase Auth URL Configuration, allow <code>https://developerarijitsharma.github.io/</code> as a redirect URL.</li></ol>'+
+          '<p class="tiny muted">Email and password sign-in will continue to work while Google is being configured.</p>'+
+          '<a href="https://supabase.com/dashboard/project/orsarmmwvjkltpditpnt/auth/providers" target="_blank" rel="noopener noreferrer">Open Google provider settings ↗</a></div>',
+          {wide:true,footer:'<button class="button button-primary" data-action="close-modal">Got it</button>'});
+      }else{
+        console.error('Google OAuth:',error);
+        toast(message,'error');
+      }
+    }finally{
+      if(button){button.disabled=false;button.removeAttribute('aria-busy');button.innerHTML=originalHtml;}
+    }
   }
   async function fetchReminders(){
     if(!isLive())return local.reminders||[];
