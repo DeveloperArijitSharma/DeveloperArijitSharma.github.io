@@ -809,3 +809,7 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
   .family-student-card{padding:13px}
   .family-panel-body .button{width:100%;justify-content:center}
 }
+
+/* Keep release announcement cards inset from their panel borders. */
+.announcement-open-card{padding:16px}
+@media(max-width:580px){.announcement-open-card{padding:13px}}
