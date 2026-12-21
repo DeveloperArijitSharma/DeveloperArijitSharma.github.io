@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Lodha Inspiro",
+  "short_name": "Inspiro",
+  "description": "A secure school learning and administration workspace.",
+  "lang": "en-IN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#131413",
+  "theme_color": "#131413",
+  "icons": [
+    {
+      "src": "assets/brand/inspiro-pwa.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
