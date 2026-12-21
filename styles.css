@@ -813,3 +813,22 @@ input[type=file]:focus-visible,.button:focus-visible,.icon-button:focus-visible{
 /* Keep release announcement cards inset from their panel borders. */
 .announcement-open-card{padding:16px}
 @media(max-width:580px){.announcement-open-card{padding:13px}}
+
+
+/* 4.1.0 responsive follow-up: prevent announcement actions from colliding with timestamps
+   and restore predictable interior spacing in the parent/guardian panels. */
+.notice-row > div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
+.notice-row strong{display:block;max-width:100%;overflow-wrap:anywhere;line-height:1.45}
+.notice-row p{max-width:100%;overflow-wrap:anywhere}
+.notice-row small{display:block;margin-top:5px;line-height:1.4}
+.notice-row .text-button{display:inline-flex;align-items:center;align-self:flex-start;max-width:100%;margin-top:7px;white-space:normal;text-align:left;line-height:1.4}
+.family-link-panel > .family-panel-body{padding:16px 18px 18px}
+.family-link-panel > .panel-header{padding:16px 18px}
+.family-link-panel .family-panel-body p{width:100%;overflow-wrap:anywhere}
+.family-link-panel .family-panel-body .button{max-width:100%;white-space:normal}
+@media(max-width:580px){
+  .notice-row{gap:9px;padding:13px 0}
+  .notice-row .text-button{margin-top:8px}
+  .family-link-panel > .family-panel-body{padding:14px 14px 16px}
+  .family-link-panel > .panel-header{padding:14px}
+}
