@@ -160,9 +160,21 @@
   }
   function showShell(){
     $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');
-    updateUserChrome();renderPage();
+    schoolRole='student';
+    updateUserChrome();
+    if(isLive()){
+      const activeUserId=userId();
+      getSchoolRole().then(()=>{
+        if(isLive()&&userId()===activeUserId)updateUserChrome();
+      }).catch(error=>console.warn('School role refresh:',error));
+    }
+    renderPage();
   }
-  function showAuth(){ $('#app-shell').classList.add('hidden');$('#auth-screen').classList.remove('hidden'); }
+  function showAuth(){
+    schoolRole='student';
+    $('#app-shell').classList.add('hidden');
+    $('#auth-screen').classList.remove('hidden');
+  }
   function toast(message,type='success'){
     const node=document.createElement('div');node.className=`toast ${type==='error'?'error':''}`;node.innerHTML=`<span class="toast-mark"></span><span>${esc(message)}</span>`;$('#toast-region').append(node);setTimeout(()=>node.remove(),3700);
   }
