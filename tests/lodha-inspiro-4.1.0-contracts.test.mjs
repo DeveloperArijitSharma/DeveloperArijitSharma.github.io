@@ -211,7 +211,7 @@ test('parent overview cards keep their content inside padded body regions', () =
   assert.match(app, /family-linked-body/);
   assert.match(app, /family-student-card/);
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
-  assert.match(css, /\.family-panel-body\\{\\s*display:flex/);
+  assert.match(css, /\.family-panel-body\{\s*display:flex/);
   assert.match(css, /\.family-student-card\{min-width:0;max-width:100%;padding:15px\}/);
 });
 
