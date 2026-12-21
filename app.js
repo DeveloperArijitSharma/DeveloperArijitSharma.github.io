@@ -348,7 +348,7 @@
   }
   async function generateMockTest(form){
     const subject=$('#mock-subject')?.value.trim(),topic=$('#mock-topic')?.value.trim(),frequency=$('#mock-frequency')?.value||'daily',difficulty=$('#mock-difficulty')?.value||'mixed';
-    if(!subject||!topic)throw new Error('Enter a subject and topic.');if(!prefs.groqKey)throw new Error('Add your Groq API key in Settings → AI assistant to generate mock tests.');
+    if(!subject||!topic)throw new Error('Enter a subject and topic.');if(!hasAnyAIKey)throw new Error('Add your Groq or Gemini API key in Settings → AI assistant to generate mock tests.');
     const count=frequency==='monthly'?30:frequency==='weekly'?15:5,button=$('button[type="submit"]',form);if(button){button.disabled=true;button.textContent='Generating questions…';}
     try{
       const prompt='Create exactly '+count+' age-appropriate multiple-choice practice questions for a school student. Subject: '+subject+'. Topic: '+topic+'. Difficulty: '+difficulty+'. Frequency plan: '+frequency+'. Return only valid JSON with this schema: {"title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answerIndex":0,"explanation":"..."}]}. answerIndex must be an integer 0 to 3. Make the questions unambiguous, educational and varied. Do not include markdown.';
@@ -775,7 +775,7 @@
   async function sendGeneralAi(text){
     const prompt=text.trim();if(!prompt)return;
     local.aiMessages=local.aiMessages||[];local.aiMessages.push({role:'user',content:prompt,created_at:nowIso()});saveLocal();renderAiPage($('#page-content'));
-    if(!prefs.groqKey){toast('Add your Groq API key in Settings to enable live answers.','error');return;}
+    if(!hasAnyAIKey){toast('Add your Groq or Gemini API key in Settings to enable live answers.','error');return;}
     const messages=[{role:'system',content:'You are Inspiro AI, a friendly and accurate student learning assistant. Explain clearly, use age-appropriate language, show steps for academic problems, and say when you are uncertain.'},...local.aiMessages.slice(-9).map(m=>({role:m.role,content:m.content}))];
     const holder=document.createElement('div');holder.className='chat-message';holder.id='ai-thinking';holder.innerHTML=`<div class="message-avatar">AI</div><div class="message-body"><div class="message-meta"><strong>Inspiro AI</strong><span>Thinking…</span></div><div class="message-bubble">${supabaseLoader('supabase-loader-inline')} Preparing an answer</div></div>`;$('#ai-messages').append(holder);$('#ai-messages').scrollTop=$('#ai-messages').scrollHeight;
     try{
@@ -784,10 +784,21 @@
     }catch(error){local.aiMessages.push({role:'assistant',content:`I couldn't reach Groq: ${error.message||'request failed'}. Check the key and try again.`,created_at:nowIso(),error:true});saveLocal();}
     renderAiPage($('#page-content'));
   }
+  function aiProviderError(provider,status,data){
+    const detail=data?.error?.message||data?.message||provider+' returned HTTP '+status;
+    const error=new Error(detail);error.provider=provider;error.status=status;error.providerCode=data?.error?.code||data?.error?.status||data?.code||'';return error;
+  }
+  function isAiQuotaError(error){
+    const message=String(error?.message||'').toLowerCase();
+    const code=String(error?.providerCode||'').toLowerCase();
+    return [402,429].includes(Number(error?.status)) ||
+      /quota|resource_exhausted|rate.?limit|too many requests|billing.*(limit|disabled)|exceeded.*(limit|quota)|insufficient.*(quota|credit)/i.test(message+' '+code);
+  }
+  function hasAnyAIKey(){return !!(prefs.groqKey||prefs.geminiKey);}
   async function callGroq(messages,{temperature=.3,maxTokens=1200}={}){
     if(!prefs.groqKey)throw new Error('Groq API key is missing.');
     const response=await fetch(CONFIG.groqEndpoint||'https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${prefs.groqKey}`},body:JSON.stringify({model:CONFIG.groqModel||'openai/gpt-oss-120b',messages,temperature,max_completion_tokens:maxTokens})});
-    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data?.error?.message||`Groq returned HTTP ${response.status}`);
+    const data=await response.json().catch(()=>({}));if(!response.ok)throw aiProviderError('Groq',response.status,data);
     let content=data?.choices?.[0]?.message?.content;if(Array.isArray(content))content=content.map(x=>x.text||'').join('\n');if(!content)throw new Error('The AI provider returned an empty answer.');return String(content);
   }
 
@@ -809,16 +820,36 @@
       body:JSON.stringify(body)
     });
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data?.error?.message||'Gemini returned HTTP '+response.status);
+    if(!response.ok)throw aiProviderError('Gemini',response.status,data);
     const parts=data?.candidates?.[0]?.content?.parts||[];
     const content=parts.map(p=>p.text||'').filter(Boolean).join('\n').trim();
     if(!content)throw new Error(data?.promptFeedback?.blockReason?'Gemini blocked this prompt: '+data.promptFeedback.blockReason:'Gemini returned an empty answer.');
     return content;
   }
   async function callAI(messages,options={}){
-    return (prefs.aiProvider||'groq')==='gemini'
-      ? callGemini(messages,options)
-      : callGroq(messages,options);
+    const primary=prefs.aiProvider||'groq';
+    const backup=primary==='groq'?'gemini':'groq';
+    const invoke=provider=>provider==='gemini'?callGemini(messages,options):callGroq(messages,options);
+    try{
+      return await invoke(primary);
+    }catch(error){
+      const backupKeyAvailable=backup==='gemini'?!!prefs.geminiKey:!!prefs.groqKey;
+      if(prefs.aiAutoFallback!==false&&backupKeyAvailable&&isAiQuotaError(error)){
+        try{
+          const result=await invoke(backup);
+          prefs.aiProvider=backup;
+          prefs.aiLastFallbackAt=nowIso();
+          prefs.aiLastFallbackReason=error.message.slice(0,220);
+          persistPrefs();
+          toast(primary+' quota/rate limit reached. Switched to '+(backup==='gemini'?'Google Gemini':'Groq')+'.','success');
+          return result;
+        }catch(backupError){
+          backupError.message='Automatic fallback to '+(backup==='gemini'?'Gemini':'Groq')+' also failed: '+backupError.message+' (Primary '+primary+' issue: '+error.message+')';
+          throw backupError;
+        }
+      }
+      throw error;
+    }
   }
   async function testAIProvider(){
     const response=await callAI([{role:'user',content:'Reply with the single word READY.'}],{maxTokens:24,temperature:0});
@@ -1015,7 +1046,7 @@
     if(isLive()){const {error}=await supa.from('notebook_messages').insert({notebook_id:notebookId,...userMessage});if(error){toast(error.message,'error');return;}}
     else{local.notebookMessages[notebookId]=local.notebookMessages[notebookId]||[];local.notebookMessages[notebookId].push({...userMessage,id:uid()});saveLocal();}
     notebookTab='chat';await renderPage();
-    if(!prefs.groqKey){toast('Add a Groq API key in Settings to get a source-grounded answer.','error');return;}
+    if(!hasAnyAIKey){toast('Add a Groq or Gemini API key in Settings to get a source-grounded answer.','error');return;}
     try{
       const response=await callAI([{role:'system',content:`You are Notebook AI. Answer only from the supplied source material. When possible mention the source title. If the answer is not supported by the sources, clearly say that the sources do not contain enough information. Do not invent facts.\n\nSOURCE MATERIAL:\n${context}`},{role:'user',content:prompt}],{temperature:.1,maxTokens:1300});
       const assistant={is_user:false,text:response,created_at:nowIso()};
@@ -1025,7 +1056,7 @@
     }catch(error){const text=`I couldn't complete the AI request: ${error.message}`;if(isLive()){await supa.from('notebook_messages').insert({notebook_id:notebookId,is_user:false,text});}else{local.notebookMessages[notebookId].push({id:uid(),is_user:false,text,created_at:nowIso()});saveLocal();}await renderPage();}
   }
   async function summarizeNotebook(id){
-    try{const data=await getNotebookData(id);if(!data.sources.length){toast('Add sources before generating a summary.','error');return;}if(!prefs.groqKey){openAiKeyModal();return;}
+    try{const data=await getNotebookData(id);if(!data.sources.length){toast('Add sources before generating a summary.','error');return;}if(!hasAnyAIKey){openAiKeyModal();return;}
       const context=data.sources.map(s=>`${s.title}\n${s.text_content||''}`).join('\n\n').slice(0,18000);const summary=await callAI([{role:'system',content:'Create a clear study summary using only the source text. Use headings and concise bullet points. Do not add outside facts.'},{role:'user',content:`Summarise these notebook sources:\n${context}`}],{maxTokens:1100,temperature:.2});
       const note={notebook_id:id,title:'AI source summary',content:summary};if(isLive()){const {error}=await supa.from('notebook_notes').insert(note);if(error)throw error;}else{local.notes[id]=local.notes[id]||[];local.notes[id].unshift({id:uid(),...note,created_at:nowIso(),updated_at:nowIso()});saveLocal();}notebookTab='notes';await renderPage();toast('Summary saved to Notes.');
     }catch(error){toast(error.message,'error');}
@@ -1219,6 +1250,7 @@
       '<div class="form-field"><label for="ai-provider">Active AI provider</label><select id="ai-provider" class="select-input"><option value="groq" '+(provider==='groq'?'selected':'')+'>Groq</option><option value="gemini" '+(provider==='gemini'?'selected':'')+'>Google Gemini</option></select></div>'+
       '<div class="form-field"><label for="groq-key">Groq API key</label><input id="groq-key" class="text-input" type="password" value="'+esc(prefs.groqKey||'')+'" placeholder="gsk_…" autocomplete="off"></div>'+
       '<div class="form-field"><label for="gemini-key">Google Gemini API key</label><input id="gemini-key" class="text-input" type="password" value="'+esc(prefs.geminiKey||'')+'" placeholder="Gemini API key" autocomplete="off"></div>'+
+      '<label class="toggle-row" style="display:flex;align-items:center;gap:10px;margin:12px 0"><input id="ai-auto-fallback" type="checkbox" '+(prefs.aiAutoFallback!==false?'checked':'')+'> <span><strong>Automatic provider fallback</strong><small class="hint" style="display:block">If the selected provider runs out of quota or rate-limits requests, try the other provider automatically.</small></span></label>'+
       '<div class="form-field"><label for="gemini-model">Gemini model</label><select id="gemini-model" class="select-input">'+
       '<option value="gemini-3.8-flash" '+(model==='gemini-3.8-flash'?'selected':'')+'>Gemini 3.8 Flash</option>'+
       '<option value="gemini-3.5-flash-lite" '+(model==='gemini-3.5-flash-lite'?'selected':'')+'>Gemini 3.5 Flash-Lite</option>'+
@@ -1385,7 +1417,7 @@
           else{prefs.displayName=name;persistPrefs();session.user.user_metadata.username=name;}
           updateUserChrome();toast('Profile updated.');break;
         }
-        case'settings-ai':{prefs.groqKey=$('#groq-key').value.trim();prefs.geminiKey=$('#gemini-key').value.trim();prefs.aiProvider=$('#ai-provider').value;prefs.geminiModel=$('#gemini-model').value;persistPrefs();toast('AI provider settings saved in this browser.');await renderPage();break;}
+        case'settings-ai':{prefs.groqKey=$('#groq-key').value.trim();prefs.geminiKey=$('#gemini-key').value.trim();prefs.aiProvider=$('#ai-provider').value;prefs.aiAutoFallback=$('#ai-auto-fallback')?.checked!==false;prefs.geminiModel=$('#gemini-model').value;persistPrefs();toast('AI provider settings saved in this browser.');await renderPage();break;}
         case'modal-ai':{const nextKey=$('#modal-groq-key').value.trim();prefs.groqKey=nextKey===GROQ_EXAMPLE_KEY?'':nextKey;persistPrefs();closeModal();toast(prefs.groqKey?'AI key saved.':'AI key removed.');await renderPage();break;}
         case'settings-connection':{
           const url=$('#supabase-url').value.trim().replace(/\/$/,''),key=$('#supabase-key').value.trim();if(!/^https:\/\//.test(url)||!key)throw new Error('Enter a valid HTTPS project URL and publishable key.');prefs.supabaseUrl=url;prefs.supabaseKey=key;persistPrefs();toast('Connection details saved. Reinitialising Supabase…');await sleep(350);location.reload();break;
