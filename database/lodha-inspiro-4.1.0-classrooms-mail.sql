@@ -406,3 +406,32 @@ as $$
 $$;
 revoke all on function public.join_classroom_by_code(text) from public, anon;
 grant execute on function public.join_classroom_by_code(text) to authenticated;
+
+-- Give verified school administrators the same classroom assignment management ability.
+drop policy if exists "Teachers create assignments in their courses" on public.classroom_assignments;
+create policy "Teachers and admins create classroom assignments"
+on public.classroom_assignments for insert to authenticated
+with check (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(course_id))
+);
+
+drop policy if exists "Teachers update assignments in their courses" on public.classroom_assignments;
+create policy "Teachers and admins update classroom assignments"
+on public.classroom_assignments for update to authenticated
+using (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(course_id))
+)
+with check (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(course_id))
+);
+
+drop policy if exists "Teachers delete assignments in their courses" on public.classroom_assignments;
+create policy "Teachers and admins delete classroom assignments"
+on public.classroom_assignments for delete to authenticated
+using (
+  coalesce((select private.current_school_role()), 'student') in ('teacher','coordinator','admin')
+  and (select private.can_manage_classroom_course(course_id))
+);
