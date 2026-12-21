@@ -1,4 +1,4 @@
-name: Lodha Inspiro 4.1.0 quality checks
+name: Lodha Inspiro 4.1.0 full responsive audit
 
 on:
   push:
