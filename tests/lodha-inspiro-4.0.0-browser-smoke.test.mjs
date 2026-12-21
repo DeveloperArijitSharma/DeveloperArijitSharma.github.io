@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
-test('Lodha Inspiro 4.0.0 demo workspace browser smoke test', async () => {
+test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
   const port = 4173;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
@@ -41,13 +41,13 @@ test('Lodha Inspiro 4.0.0 demo workspace browser smoke test', async () => {
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('#page-content .page-heading h1')?.textContent === 'Overview');
 
-    assert.equal(await page.locator('#environment-tag').innerText(), 'v4.0.0');
+    assert.equal(await page.locator('#environment-tag').innerText(), 'v4.1.0');
 
     const pages = [
       ['overview', 'Overview'],
       ['ai-tools', 'AI study tools'],
       ['notebooks', 'Notebooks'],
-      ['classwork', 'Classwork'],
+      ['classwork', 'Classrooms'],
       ['files', 'File Manager'],
       ['messages', 'Messages'],
       ['mail', 'School Mail'],
@@ -78,41 +78,41 @@ test('Lodha Inspiro 4.0.0 demo workspace browser smoke test', async () => {
     // Create a notebook and verify it persists in the isolated demo browser.
     await page.locator('.nav-item[data-page="notebooks"]').click();
     await page.locator('[data-action="create-notebook"]').click();
-    await page.locator('#new-notebook-title').fill('4.0.0 Browser QA Notebook');
+    await page.locator('#new-notebook-title').fill('4.1.0 Browser QA Notebook');
     await page.locator('#new-notebook-summary').fill('Created by the automated browser test.');
     await page.locator('button[form="create-notebook-form"]').click();
-    await page.getByText('4.0.0 Browser QA Notebook', { exact: true }).waitFor();
+    await page.getByText('4.1.0 Browser QA Notebook', { exact: true }).waitFor();
 
     // Create a folder in the local File Manager.
     await page.locator('.nav-item[data-page="files"]').click();
     await page.locator('[data-action="create-folder"]').click();
-    await page.locator('#folder-name').fill('4.0.0 QA Folder');
+    await page.locator('#folder-name').fill('4.1.0 QA Folder');
     await page.locator('button[form="create-folder-form"]').click();
-    await page.getByText('4.0.0 QA Folder', { exact: true }).waitFor();
+    await page.getByText('4.1.0 QA Folder', { exact: true }).waitFor();
 
     // Submit a seeded demo assignment.
     await page.locator('.nav-item[data-page="classwork"]').click();
     await page.locator('[data-action="submit-assignment"]').first().click();
-    await page.locator('#assignment-response').fill('Automated 4.0.0 classwork smoke-test response.');
+    await page.locator('#assignment-response').fill('Automated 4.1.0 classwork smoke-test response.');
     await page.locator('button[form="submit-assignment-form"]').click();
     await page.getByText('SUBMITTED', { exact: true }).waitFor();
 
     // Create a demo chat.
     await page.locator('.nav-item[data-page="messages"]').click();
     await page.locator('[data-action="create-chat"]').first().click();
-    await page.locator('#chat-name').fill('4.0.0 QA Chat');
+    await page.locator('#chat-name').fill('4.1.0 QA Chat');
     await page.locator('#chat-type').selectOption('classmate');
     await page.locator('button[form="create-chat-form"]').click();
-    await page.getByText('4.0.0 QA Chat', { exact: true }).first().waitFor();
+    await page.getByText('4.1.0 QA Chat', { exact: true }).first().waitFor();
 
     // Save a draft without sending mail to a real recipient.
     await page.locator('.nav-item[data-page="mail"]').click();
     await page.locator('[data-action="compose-mail"]').click();
     await page.locator('#mail-to').fill('admin@lws.com');
-    await page.locator('#mail-subject').fill('4.0.0 QA draft');
-    await page.locator('#mail-body').fill('Automated demo-only draft.');
+    await page.locator('#mail-subject').fill('4.1.0 QA draft');
+    await page.locator('#mail-editor').fill('Automated demo-only draft.');
     await page.locator('[data-action="save-mail-draft"]').click();
-    await page.getByText('4.0.0 QA draft', { exact: true }).waitFor();
+    await page.getByText('4.1.0 QA draft', { exact: true }).waitFor();
 
     // Check the mobile navigation opens and closes at a phone-sized viewport.
     await page.setViewportSize({ width: 390, height: 844 });
