@@ -609,11 +609,33 @@
       '<section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Your test history</div><div class="panel-subtitle">'+rows.length+' generated tests</div></div></div><div class="feature-list">'+(rows.map(t=>'<button class="feature-list-row feature-list-button" data-action="open-mock-test" data-id="'+esc(t.id)+'"><span class="feature-list-icon">'+icon('graduation-cap')+'</span><span class="feature-list-copy"><strong>'+esc(t.title)+'</strong><small>'+esc(t.subject)+' · '+esc(t.frequency)+' · '+(t.completed_at?'Completed':'Not attempted')+'</small></span><span class="badge">'+(t.score===null||t.score===undefined?'OPEN':esc(String(t.score))+' / '+(t.questions||[]).length)+'</span>'+icon('arrow-up-right')+'</button>').join('')||'<div class="empty-state"><h3>No tests yet</h3><p>Generate your first AI practice test above.</p></div>')+'</div></section></div>';
   }
   async function renderFamily(root){
-    let children=[],problem='';if(isLive()){try{const {data,error}=await supa.rpc('get_guardian_overview');if(error)throw error;children=Array.isArray(data)?data:(data?[data]:[]);}catch(error){problem=error.message;}}
-    root.innerHTML='<div class="page-wrap">'+pageHeading('Parent overview','A privacy-conscious progress summary shared by a student with a linked parent or guardian.')+
+    let children=[],problem='';
+    if(isLive()){
+      try{
+        const {data,error}=await supa.rpc('get_guardian_overview');
+        if(error)throw error;
+        children=Array.isArray(data)?data:(data?[data]:[]);
+      }catch(error){problem=error.message;}
+    }
+    const linkedStudents=children.map(c=>'<article class="panel family-student-card"><div class="panel-title">'+esc(c.display_name||'Student')+'</div><div class="family-metrics"><div><strong>'+Number(c.notebook_count||0)+'</strong><span>Notebooks</span></div><div><strong>'+Number(c.file_count||0)+'</strong><span>Files</span></div><div><strong>'+Number(c.test_count||0)+'</strong><span>Tests</span></div><div><strong>'+Number(c.completed_reminders||0)+'</strong><span>Completed</span></div><div><strong>'+(c.average_score===null?'—':Math.round(Number(c.average_score))+'%')+'</strong><span>Average score</span></div></div><p class="tiny muted">Summary only. Private messages and personal notebook content are not shared.</p></article>').join('');
+    root.innerHTML='<div class="page-wrap">'+
+      pageHeading('Parent overview','A privacy-conscious progress summary shared by a student with a linked parent or guardian.')+
       (problem?'<div class="key-warning">Parent overview needs the v3 SQL migration and a linked parent account. '+esc(problem)+'</div>':'')+
-      '<div class="grid grid-2 feature-columns"><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Link a parent or guardian</div><div class="panel-subtitle">Generate a one-time code and share it privately with your parent.</div></div></div><p class="muted small">The linked guardian sees learning totals and mock-test scores, not private chats or notebook contents.</p><button class="button button-primary" data-action="create-parent-invite">'+icon('plus')+' Generate invite code</button></section><section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Connect to a student</div><div class="panel-subtitle">A parent can enter the code shared by the student.</div></div></div><form data-form="accept-parent-invite" class="form-stack"><div class="form-field"><label for="parent-invite-code">One-time invite code</label><input class="text-input" id="parent-invite-code" maxlength="80" placeholder="Paste the code here" required></div><button class="button button-secondary" type="submit">Connect account</button></form></section></div>'+
-      '<section class="panel" style="margin-top:16px"><div class="panel-header"><div><div class="panel-title">Linked students</div><div class="panel-subtitle">'+children.length+' connected account'+(children.length===1?'':'s')+'</div></div></div><div class="grid grid-2 feature-columns">'+(children.map(c=>'<article class="panel family-student-card"><div class="panel-title">'+esc(c.display_name||'Student')+'</div><div class="family-metrics"><div><strong>'+Number(c.notebook_count||0)+'</strong><span>Notebooks</span></div><div><strong>'+Number(c.file_count||0)+'</strong><span>Files</span></div><div><strong>'+Number(c.test_count||0)+'</strong><span>Tests</span></div><div><strong>'+Number(c.completed_reminders||0)+'</strong><span>Completed</span></div><div><strong>'+(c.average_score===null?'—':Math.round(Number(c.average_score))+'%')+'</strong><span>Average score</span></div></div><p class="tiny muted">Summary only. Private messages and personal notebook content are not shared.</p></article>').join('')||'<div class="empty-state"><h3>No linked students yet</h3><p>After a student shares an invite code and you connect, their summary will appear here.</p></div>')+'</div></section></div>';
+      '<div class="grid grid-2 feature-columns family-link-grid">'+
+        '<section class="panel feature-form-panel family-link-panel">'+
+          '<div class="panel-header"><div><div class="panel-title">Link a parent or guardian</div><div class="panel-subtitle">Generate a one-time code and share it privately with your parent.</div></div></div>'+
+          '<div class="panel-body family-panel-body"><p class="muted small">The linked guardian sees learning totals and mock-test scores, not private chats or notebook contents.</p><button class="button button-primary" data-action="create-parent-invite">'+icon('plus')+' Generate invite code</button></div>'+
+        '</section>'+
+        '<section class="panel feature-form-panel family-link-panel">'+
+          '<div class="panel-header"><div><div class="panel-title">Connect to a student</div><div class="panel-subtitle">A parent can enter the code shared by the student.</div></div></div>'+
+          '<div class="panel-body family-panel-body"><form data-form="accept-parent-invite" class="form-stack"><div class="form-field"><label for="parent-invite-code">One-time invite code</label><input class="text-input" id="parent-invite-code" maxlength="80" placeholder="Paste the code here" required></div><button class="button button-secondary" type="submit">Connect account</button></form></div>'+
+        '</section>'+
+      '</div>'+
+      '<section class="panel family-linked-panel" style="margin-top:16px">'+
+        '<div class="panel-header"><div><div class="panel-title">Linked students</div><div class="panel-subtitle">'+children.length+' connected account'+(children.length===1?'':'s')+'</div></div></div>'+
+        '<div class="panel-body family-linked-body"><div class="grid grid-2 feature-columns family-student-grid">'+(linkedStudents||'<div class="empty-state"><h3>No linked students yet</h3><p>After a student shares an invite code and you connect, their summary will appear here.</p></div>')+'</div></div>'+
+      '</section>'+
+    '</div>';
   }
   async function createParentInvite(){
     if(!isLive())throw new Error('Parent linking needs a signed-in Supabase account and the v3 SQL migration.');
