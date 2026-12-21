@@ -495,6 +495,7 @@
       <div><span>Go to Notebooks</span><kbd>G</kbd> <kbd>N</kbd></div>
       <div><span>Go to School Mail</span><kbd>G</kbd> <kbd>L</kbd></div>
       <div><span>Go to Settings</span><kbd>G</kbd> <kbd>S</kbd></div>
+      <div><span>Go to School administration</span><kbd>G</kbd> <kbd>D</kbd></div>
       <p class="tiny muted">Shortcuts are paused while you type in an input, editor or text area.</p>
     </div>`,{footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
   }
@@ -509,7 +510,7 @@
     if(event.key==='?'){event.preventDefault();showKeyboardShortcuts();return;}
     if(shortcutPrefixAt&&Date.now()-shortcutPrefixAt<1200){
       const key=event.key.toLowerCase();shortcutPrefixAt=0;
-      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings'};
+      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings',d:'admin'};
       if(pages[key]){event.preventDefault();navigate(pages[key]);}
       return;
     }
