@@ -165,7 +165,7 @@
     updateUserChrome();updateWorkspaceNavigation();await renderPage();
   }
   function showAuth(){
-    schoolRole='student';
+    schoolRole='student';document.body.classList.remove('admin-mode');
     $('#app-shell').classList.add('hidden');
     $('#auth-screen').classList.remove('hidden');
   }
@@ -1531,7 +1531,7 @@
         case'toggle-liquid-cursor':prefs.liquidCursor=prefs.liquidCursor===false?true:false;persistPrefs();document.body.classList.toggle('liquid-cursor-off',prefs.liquidCursor===false);await renderPage();toast(prefs.liquidCursor===false?'Liquid cursor glow turned off.':'Liquid cursor glow turned on.');break;
         case'toggle-theme':prefs.theme=(prefs.theme||'dark')==='dark'?'light':'dark';persistPrefs();await renderPage();break;
         case'test-ai-provider':{target.disabled=true;target.textContent='Testing…';try{const provider=await testAIProvider();toast((provider==='gemini'?'Gemini':'Groq')+' connection looks good.');}catch(error){toast(error.message,'error');}finally{target.disabled=false;target.innerHTML=icon('activity')+' Test selected provider';}break;}
-        case'refresh-school-access':{if(!isLive())throw new Error('Sign in with your school account to refresh permissions.');const refreshed=await supa.auth.refreshSession();if(refreshed.error)throw refreshed.error;if(!refreshed.data?.session)throw new Error('Your session expired. Sign in again.');session=refreshed.data.session;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');schoolRole=await getSchoolRole();updateUserChrome();await renderPage();toast('School access refreshed.');break;}
+        case'refresh-school-access':{if(!isLive())throw new Error('Sign in with your school account to refresh permissions.');const refreshed=await supa.auth.refreshSession();if(refreshed.error)throw refreshed.error;if(!refreshed.data?.session)throw new Error('Your session expired. Sign in again.');session=refreshed.data.session;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');schoolRole=await getSchoolRole();updateUserChrome();updateWorkspaceNavigation();await renderPage();toast('School access refreshed.');break;}
         case'sign-out':await signOut();break;
         case'clear-local-data':if(confirm('Clear all browser-only demo notebooks, files, chats and preferences? This does not delete anything from Supabase.')){localStorage.removeItem(STORE_KEY);local=seedData();saveLocal();selectedNotebook=null;selectedChat=null;toast('Local demo data reset.');await renderPage();}break;
         case'create-classroom-course':await openCreateClassroomCourseModal();break;
