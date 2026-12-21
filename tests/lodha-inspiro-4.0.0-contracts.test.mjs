@@ -92,3 +92,11 @@ test('school profile identity fields cannot be changed by browser users', () => 
   assert.match(profileSecurity, /revoke insert, update, delete on table public\.school_profiles from authenticated/i);
   assert.match(profileSecurity, /grant update \(display_name\) on table public\.school_profiles to authenticated/i);
 });
+
+test('assignment open action opens the response form before submit', () => {
+  const start = app.indexOf('async function handleActions');
+  const end = app.indexOf('async function handleForms', start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /case'submit-assignment':await openSubmitAssignmentModal\(id\);break;/);
+  assert.doesNotMatch(handler, /case'submit-assignment':await saveSubmission/);
+});
