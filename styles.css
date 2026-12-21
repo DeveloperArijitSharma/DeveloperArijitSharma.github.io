@@ -912,3 +912,21 @@ input[type="checkbox"],input[type="radio"]{
   .family-link-panel>.family-panel-body,.family-linked-body{padding:14px!important}
   .family-student-grid>.empty-state{padding:24px 14px}
 }
+
+
+/* Alarm day checkboxes are visually represented by their day chips.
+   Keep the native controls tiny so global input sizing cannot push the page wider. */
+.alarm-days input{
+  position:absolute;
+  width:1px;
+  height:1px;
+  min-width:1px;
+  max-width:1px;
+  padding:0;
+  margin:0;
+  opacity:0;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
