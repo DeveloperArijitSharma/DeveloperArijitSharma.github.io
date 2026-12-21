@@ -15,6 +15,10 @@ test('announcement timestamps and open actions render on separate readable lines
   assert.match(styles, /\.notice-row \.text-button\{display:inline-flex[\s\S]*?margin-top:7px/);
 });
 
+test('hidden alarm day inputs cannot expand the mobile page width', () => {
+  assert.match(styles, /\.alarm-days input\{[\s\S]*?width:1px;[\s\S]*?max-width:1px;[\s\S]*?clip-path:inset\(50%\)/);
+});
+
 test('parent and guardian panels keep consistent inner spacing', () => {
   assert.match(app, /class="panel-body family-panel-body"/);
   assert.match(styles, /\.family-link-panel > \.family-panel-body\{padding:16px 18px 18px\}/);
