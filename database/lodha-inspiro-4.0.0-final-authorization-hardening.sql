@@ -30,10 +30,21 @@ for select to authenticated
 using (user_id = (select auth.uid()) or (select private.is_school_admin()));
 
 drop policy if exists "school admins manage roles" on public.school_user_roles;
-create policy "school admins manage roles" on public.school_user_roles
-for all to authenticated
+drop policy if exists "admins insert school roles" on public.school_user_roles;
+create policy "admins insert school roles" on public.school_user_roles
+for insert to authenticated
+with check ((select private.is_school_admin()));
+
+drop policy if exists "admins update school roles" on public.school_user_roles;
+create policy "admins update school roles" on public.school_user_roles
+for update to authenticated
 using ((select private.is_school_admin()))
 with check ((select private.is_school_admin()));
+
+drop policy if exists "admins delete school roles" on public.school_user_roles;
+create policy "admins delete school roles" on public.school_user_roles
+for delete to authenticated
+using ((select private.is_school_admin()));
 
 drop policy if exists "school profiles read own or admin" on public.school_profiles;
 create policy "school profiles read own or admin" on public.school_profiles
