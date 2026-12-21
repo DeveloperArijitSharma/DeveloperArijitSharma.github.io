@@ -1,0 +1,212 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+test('Lodha Inspiro 4.2.0 demo workspace browser smoke test', async () => {
+  const port = 4173;
+  const origin = `http://127.0.0.1:${port}`;
+  const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
+    stdio: 'ignore'
+  });
+  let browser;
+
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      try {
+        const response = await fetch(origin);
+        ready = response.ok;
+        if (ready) break;
+      } catch {
+        await delay(250);
+      }
+    }
+    assert.equal(ready, true, 'local static server should start');
+
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+
+    await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => {
+      const note = document.querySelector('#auth-connection-note')?.textContent || '';
+      return note !== 'Your learning space is protected with secure sign-in.';
+    }, null, { timeout: 30000 });
+
+    await page.locator('#demo-enter').click();
+    await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#page-content .page-heading h1')?.textContent === 'Overview');
+
+    assert.equal(await page.locator('#environment-tag').innerText(), 'v4.2.0');
+
+    const pages = [
+      ['overview', 'Overview'],
+      ['ai-tools', 'AI study tools'],
+      ['notebooks', 'Notebooks'],
+      ['classwork', 'Classrooms'],
+      ['files', 'File Manager'],
+      ['messages', 'Messages'],
+      ['mail', 'School Mail'],
+      ['announcements', 'Announcements'],
+      ['planner', 'Planner & reminders'],
+      ['alarms', 'Alarms'],
+      ['family', 'Parent overview'],
+      ['admin', 'School administration'],
+      ['settings', 'Settings']
+    ];
+
+    for (const [pageId, expectedHeading] of pages) {
+      await page.locator(`.nav-item[data-page="${pageId}"]`).click();
+      await page.waitForFunction(() => {
+        const root = document.querySelector('#page-content');
+        return root && !root.querySelector('.page-loading') && !!root.querySelector('.page-heading h1');
+      }, null, { timeout: 15000 });
+      const actualHeading = await page.locator('#page-content .page-heading h1').innerText();
+      assert.equal(actualHeading, expectedHeading, `the ${pageId} page should render`);
+    }
+
+    // Audit every main workspace page at phone, tablet, laptop and desktop widths.
+    const auditWidths = [360, 390, 768, 1024, 1440];
+    for (const [pageId] of pages) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator('.nav-item[data-page="' + pageId + '"]').click();
+      await page.waitForFunction(() => {
+        const root = document.querySelector('#page-content');
+        return root && !root.querySelector('.page-loading') && !!root.querySelector('.page-heading h1');
+      }, null, { timeout: 15000 });
+      for (const width of auditWidths) {
+        await page.setViewportSize({ width, height: 900 });
+        const audit = await page.evaluate(() => {
+          const root = document.querySelector('#page-content');
+          const viewportWidth = document.documentElement.clientWidth;
+          const rootRect = root.getBoundingClientRect();
+          const buttons = [...(root.querySelectorAll('button') || [])]
+            .filter(button => button.getClientRects().length > 0)
+            .filter(button => {
+              let node = button.parentElement;
+              while (node && node !== root) {
+                const style = getComputedStyle(node);
+                if (node.scrollWidth > node.clientWidth + 1 && /(auto|scroll)/.test(style.overflowX)) return false;
+                node = node.parentElement;
+              }
+              return true;
+            })
+            .map(button => { const rect = button.getBoundingClientRect(); return { left: rect.left, right: rect.right, text: button.innerText }; });
+          const overflowNodes = [...root.querySelectorAll('*')]
+            .filter(el => el.getClientRects().length > 0 && el.scrollWidth > el.clientWidth + 1)
+            .map(el => {
+              const rect = el.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              return { tag: el.tagName, id: el.id, className: String(el.className || '').slice(0, 90), clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, rectWidth: Math.round(rect.width), rectRight: Math.round(rect.right), overflowX: style.overflowX, whiteSpace: style.whiteSpace };
+            })
+            .sort((a, b) => (b.scrollWidth - b.clientWidth) - (a.scrollWidth - a.clientWidth))
+            .slice(0, 12);
+          const wideRects = [...root.querySelectorAll('*')]
+            .filter(el => el.getClientRects().length > 0)
+            .map(el => {
+              const rect = el.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              return { tag: el.tagName, id: el.id, className: String(el.className || '').slice(0, 90), left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), minWidth: style.minWidth, whiteSpace: style.whiteSpace };
+            })
+            .filter(item => item.right > rootRect.right + 2 || item.left < rootRect.left - 2 || item.width > rootRect.width + 2)
+            .sort((a, b) => b.right - a.right)
+            .slice(0, 16);
+          const badFeaturePanelChildren = [...root.querySelectorAll('.feature-form-panel')].flatMap(panel => {
+            const panelRect = panel.getBoundingClientRect();
+            return [...panel.children]
+              .filter(child => !child.matches('.panel-header,.feature-form,.panel-body,.feature-list'))
+              .filter(child => child.getClientRects().length > 0)
+              .map(child => ({ tag: child.tagName, className: child.className, left: child.getBoundingClientRect().left, right: child.getBoundingClientRect().right, panelLeft: panelRect.left, panelRight: panelRect.right }))
+              .filter(item => item.left < item.panelLeft + 6 || item.right > item.panelRight - 6);
+          });
+          return { viewportWidth, documentWidth: document.documentElement.scrollWidth, rootWidth: rootRect.width, rootScrollWidth: root.scrollWidth, rootClientWidth: root.clientWidth, overflowNodes, wideRects, overflowingButtons: buttons.filter(button => button.left < rootRect.left - 1 || button.right > viewportWidth + 1), badFeaturePanelChildren };
+        });
+        assert.ok(audit.documentWidth <= audit.viewportWidth + 1, pageId + ' document overflows at ' + width + 'px: ' + JSON.stringify(audit));
+        assert.ok(audit.rootScrollWidth <= audit.rootClientWidth + 1, pageId + ' content overflows at ' + width + 'px: ' + JSON.stringify(audit));
+        assert.deepEqual(audit.overflowingButtons, [], pageId + ' has clipped buttons at ' + width + 'px: ' + JSON.stringify(audit.overflowingButtons));
+        assert.deepEqual(audit.badFeaturePanelChildren, [], pageId + ' has unpadded panel content at ' + width + 'px: ' + JSON.stringify(audit.badFeaturePanelChildren));
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+    // Demo mode must never expose administrator-only controls.
+    await page.locator('.nav-item[data-page="admin"]').click();
+    await page.locator('#page-content .key-warning').waitFor();
+    assert.match(await page.locator('#page-content .key-warning').innerText(), /local Demo workspace/i);
+    assert.equal(await page.getByText('Manage school access', { exact: true }).count(), 0);
+
+    // Create a notebook and verify it persists in the isolated demo browser.
+    await page.locator('.nav-item[data-page="notebooks"]').click();
+    await page.locator('[data-action="create-notebook"]').click();
+    await page.locator('#new-notebook-title').fill('4.2.0 Browser QA Notebook');
+    await page.locator('#new-notebook-summary').fill('Created by the automated browser test.');
+    await page.locator('button[form="create-notebook-form"]').click();
+    await page.getByText('4.2.0 Browser QA Notebook', { exact: true }).waitFor();
+
+    // Create a folder in the local File Manager.
+    await page.locator('.nav-item[data-page="files"]').click();
+    await page.locator('[data-action="create-folder"]').click();
+    await page.locator('#folder-name').fill('4.2.0 QA Folder');
+    await page.locator('button[form="create-folder-form"]').click();
+    await page.getByText('4.2.0 QA Folder', { exact: true }).waitFor();
+
+    // Submit a seeded demo assignment.
+    await page.locator('.nav-item[data-page="classwork"]').click();
+    await page.locator('[data-action="submit-assignment"]').first().click();
+    await page.locator('#assignment-response').fill('Automated 4.2.0 classwork smoke-test response.');
+    await page.locator('button[form="submit-assignment-form"]').click();
+    await page.getByText('SUBMITTED', { exact: true }).waitFor();
+
+    // Create a demo chat.
+    await page.locator('.nav-item[data-page="messages"]').click();
+    await page.locator('[data-action="create-chat"]').first().click();
+    await page.locator('#chat-name').fill('4.2.0 QA Chat');
+    await page.locator('#chat-type').selectOption('classmate');
+    await page.locator('button[form="create-chat-form"]').click();
+    await page.getByText('4.2.0 QA Chat', { exact: true }).first().waitFor();
+
+    // Save a draft without sending mail to a real recipient.
+    await page.locator('.nav-item[data-page="mail"]').click();
+    await page.locator('[data-action="compose-mail"]').click();
+    await page.locator('#mail-to').fill('admin@lws.com');
+    await page.locator('#mail-subject').fill('4.2.0 QA draft');
+    await page.locator('#mail-editor').fill('Automated demo-only draft.');
+    await page.locator('[data-action="save-mail-draft"]').click();
+    await page.getByText('4.2.0 QA draft', { exact: true }).waitFor();
+
+    // Check the mobile navigation opens and closes at a phone-sized viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#mobile-menu').click();
+    await page.locator('#sidebar.mobile-open').waitFor();
+    await page.locator('#mobile-scrim').click({ force: true });
+    await page.waitForFunction(() => !document.querySelector('#sidebar')?.classList.contains('mobile-open'));
+
+    // Select the page at desktop width, then measure layout at each breakpoint.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('.nav-item[data-page="classwork"]').click();
+    // Explicitly check page overflow and clipped buttons on common device widths.
+    await page.locator('#page-content .page-heading h1').waitFor();
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const layout = await page.evaluate(() => {
+        const root = document.querySelector('#page-content');
+        const viewportWidth = document.documentElement.clientWidth;
+        const buttons = [...(root?.querySelectorAll('button') || [])]
+          .filter(button => button.getClientRects().length > 0)
+          .map(button => { const rect = button.getBoundingClientRect(); return { left: rect.left, right: rect.right, label: button.innerText }; });
+        return { viewportWidth, documentWidth: document.documentElement.scrollWidth, contentWidth: root?.clientWidth || 0, contentScrollWidth: root?.scrollWidth || 0, overflowingButtons: buttons.filter(button => button.left < -1 || button.right > viewportWidth + 1) };
+      });
+      assert.ok(layout.documentWidth <= layout.viewportWidth + 1, 'document overflow at ' + width + 'px: ' + JSON.stringify(layout));
+      assert.ok(layout.contentScrollWidth <= layout.contentWidth + 1, 'page overflow at ' + width + 'px: ' + JSON.stringify(layout));
+      assert.deepEqual(layout.overflowingButtons, [], 'button overflow at ' + width + 'px: ' + JSON.stringify(layout.overflowingButtons));
+    }
+    assert.deepEqual(pageErrors, [], 'browser pages should not throw uncaught JavaScript errors');
+    await context.close();
+  } finally {
+    if (browser) await browser.close();
+    server.kill('SIGTERM');
+  }
+});
