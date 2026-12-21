@@ -37,6 +37,45 @@ test('Lodha Inspiro 4.2.0 demo workspace browser smoke test', async () => {
       return note !== 'Your learning space is protected with secure sign-in.';
     }, null, { timeout: 30000 });
 
+    await page.waitForFunction(() => {
+      const screen = document.querySelector('#auth-screen');
+      return screen && !screen.classList.contains('hidden') && !!screen.querySelector('.auth-card');
+    });
+    for (const viewport of [{ width: 360, height: 520 }, { width: 390, height: 740 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      const authLayout = await page.evaluate(() => {
+        const screen = document.querySelector('#auth-screen');
+        const card = screen.querySelector('.auth-card');
+        const signIn = document.querySelector('#auth-submit');
+        const google = document.querySelector('#google-signin');
+        const screenRect = screen.getBoundingClientRect();
+        const cardRect = card.getBoundingClientRect();
+        const signInRect = signIn.getBoundingClientRect();
+        const googleRect = google.getBoundingClientRect();
+        return {
+          screenLeft: screenRect.left,
+          screenRight: screenRect.right,
+          screenTop: screenRect.top,
+          screenBottom: screenRect.bottom,
+          screenScrollHeight: screen.scrollHeight,
+          cardTop: cardRect.top,
+          cardBottom: cardRect.bottom,
+          cardLeft: cardRect.left,
+          cardRight: cardRect.right,
+          cardHeight: cardRect.height,
+          signInBottom: signInRect.bottom,
+          googleTop: googleRect.top,
+          googleBottom: googleRect.bottom
+        };
+      });
+      assert.ok(authLayout.cardTop >= authLayout.screenTop - 1, 'auth card must not be clipped above the scroll area at ' + viewport.width + 'x' + viewport.height + ': ' + JSON.stringify(authLayout));
+      assert.ok(authLayout.cardLeft >= authLayout.screenLeft - 1 && authLayout.cardRight <= authLayout.screenRight + 1, 'auth card must fit the viewport width: ' + JSON.stringify(authLayout));
+      assert.ok(authLayout.screenScrollHeight + 1 >= authLayout.cardHeight, 'auth screen must remain scrollable for the full login card: ' + JSON.stringify(authLayout));
+      assert.ok(authLayout.googleTop >= authLayout.signInBottom - 1, 'Google sign-in must sit below the primary sign-in button: ' + JSON.stringify(authLayout));
+      assert.ok(authLayout.googleBottom <= authLayout.cardBottom + 1, 'Google sign-in must remain inside the login card: ' + JSON.stringify(authLayout));
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+
     await page.locator('#demo-enter').click();
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('#page-content .page-heading h1')?.textContent === 'Overview');
