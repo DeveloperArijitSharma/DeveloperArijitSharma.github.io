@@ -40,6 +40,9 @@ Deliver one reliable school workspace connecting students, parents, teachers, st
 - Keep migrations compatible with the existing production schema; do not replay incompatible historical migrations.
 
 ## 4.0.0 entry work completed
+- Corrected the admin bootstrap target to the Supabase project actually referenced by `config.js` (`orsarmmwvjkltpditpnt`).
+- Assigned `admin@lws.com` the `admin` role and added the School Administrator directory record in that project.
+- Added and verified role lookup functions plus role-based RLS policies; an authenticated-role SQL smoke test returned `role=admin` and `is_admin=true`.
 - Fixed boot ordering so a valid Supabase session takes priority over a stale local Demo Mode flag.
 - Clear the Demo Mode flag after password sign-in.
 - Verify the live Auth user before looking up their school role.
@@ -57,4 +60,4 @@ Deliver one reliable school workspace connecting students, parents, teachers, st
 - [ ] No service-role or secret key is shipped to the browser.
 
 ## Current known setup note
-The Supabase project currently contains one confirmed admin account: `admin@lws.com`. The browser must be signed into that exact account for the current admin assignment to apply. The local demo identity is not an authenticated school account.
+The Supabase project referenced by `config.js` contains the admin account `admin@lws.com`. That account now has the `admin` role and a School Administrator directory record. The browser must be signed into that exact account for the admin assignment to apply. The local demo identity is not an authenticated school account.
