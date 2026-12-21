@@ -103,7 +103,7 @@ test('Lodha Inspiro 4.0.0 demo workspace browser smoke test', async () => {
     await page.locator('#chat-name').fill('4.0.0 QA Chat');
     await page.locator('#chat-type').selectOption('classmate');
     await page.locator('button[form="create-chat-form"]').click();
-    await page.getByText('4.0.0 QA Chat', { exact: true }).waitFor();
+    await page.getByText('4.0.0 QA Chat', { exact: true }).first().waitFor();
 
     // Save a draft without sending mail to a real recipient.
     await page.locator('.nav-item[data-page="mail"]').click();
