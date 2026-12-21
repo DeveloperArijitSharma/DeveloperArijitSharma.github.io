@@ -51,3 +51,20 @@ test('browser config contains no server-side Supabase secret', () => {
   assert.doesNotMatch(config, /sb_secret_[A-Za-z0-9_-]+/);
   assert.doesNotMatch(config, /service[_-]?role\s*[:=]\s*['"][^'"]+['"]/i);
 });
+
+test('teacher classwork workflow is wired end to end', () => {
+  assert.match(app, /async function renderClasswork\(root\)/);
+  assert.match(app, /async function openCreateClassroomCourseModal\(\)/);
+  assert.match(app, /async function openCreateClassroomAssignmentModal\(\)/);
+  assert.match(app, /async function openClassroomSubmissionsModal\(assignmentId\)/);
+  assert.match(app, /supa\.from\('classroom_courses'\)\.insert\(\{teacher_id:userId\(\)/);
+  assert.match(app, /supa\.from\('classroom_assignments'\)\.insert\(\{course_id:courseId/);
+  assert.match(app, /supa\.from\('classroom_submissions'\)\.select\('assignment_id,student_id,submitted_at,returned_at'\)\.eq\('student_id',userId\(\)\)/);
+  assert.match(app, /case'classwork-submissions'/);
+});
+
+test('course review and submission access is scoped in the UI', () => {
+  assert.match(app, /course\.teacher_id!==userId\(\)/);
+  assert.match(app, /myCourseIds\.has\(a\.course_id\)/);
+  assert.match(app, /submissions\.some\(x=>x\.assignment_id===a\.id&&x\.student_id===userId\(\)\)/);
+});
