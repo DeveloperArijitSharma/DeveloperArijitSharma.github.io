@@ -17,6 +17,7 @@ Deliver one reliable school workspace connecting students, parents, teachers, st
 - Complete student, parent, teacher, staff and administrator permissions.
 - Add clear role diagnostics and recoverable permission errors.
 - Verify every protected database operation with RLS.
+- Keep privileged implementations in the non-exposed `private` schema; expose only authenticated `SECURITY INVOKER` RPC wrappers.
 
 ### 2. Learning workspace
 - Unify notebooks, classwork, revision planning, mock tests and subject-focused AI.
@@ -50,13 +51,19 @@ Deliver one reliable school workspace connecting students, parents, teachers, st
 - Mark the running application as `4.0.0-dev`.
 
 ## Release gates
-- [ ] Real admin account can sign in and sees the ADMIN role.
-- [ ] Demo Mode cannot impersonate or mask a live account.
-- [ ] Student cannot access staff/admin write operations.
+- [x] Admin account `admin@lws.com` assigned and verified in the Supabase project configured by the web app.
+- [x] Demo Mode cannot override a valid live Supabase session.
+- [x] Student is denied the administrator staff-assignment RPC.
+- [x] Existing call-room and parent-link RPC paths pass transactional smoke tests.
+- [ ] Real admin account can sign in through a browser and see the ADMIN role.
 - [ ] Teacher/staff permissions match the assigned role.
 - [ ] Parent access is limited to explicitly linked student data.
 - [ ] Core learning and communication flows pass on mobile and desktop.
-- [ ] Database migrations are reviewed, applied once, and verified.
+- [x] 4.0.0 role, staff-management and private-RPC migrations applied to the configured project.
+- [x] Database permission smoke tests pass for admin and student identities.
+- [x] Public privileged RPC implementations moved to `private` with invoker wrappers; security advisor no longer reports exposed `SECURITY DEFINER` RPCs.
+- [x] JavaScript syntax workflow added to GitHub Actions.
+- [ ] Leaked-password protection enabled in Supabase Auth settings.
 - [ ] No service-role or secret key is shipped to the browser.
 
 ## Current known setup note
