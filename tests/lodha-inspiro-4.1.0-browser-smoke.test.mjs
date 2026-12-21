@@ -121,6 +121,23 @@ test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
     await page.locator('#mobile-scrim').click({ force: true });
     await page.waitForFunction(() => !document.querySelector('#sidebar')?.classList.contains('mobile-open'));
 
+    // Explicitly check page overflow and clipped buttons on common device widths.
+    await page.locator('.nav-item[data-page="classwork"]').click();
+    await page.locator('#page-content .page-heading h1').waitFor();
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const layout = await page.evaluate(() => {
+        const root = document.querySelector('#page-content');
+        const viewportWidth = document.documentElement.clientWidth;
+        const buttons = [...(root?.querySelectorAll('button') || [])]
+          .filter(button => button.getClientRects().length > 0)
+          .map(button => { const rect = button.getBoundingClientRect(); return { left: rect.left, right: rect.right, label: button.innerText }; });
+        return { viewportWidth, documentWidth: document.documentElement.scrollWidth, contentWidth: root?.clientWidth || 0, contentScrollWidth: root?.scrollWidth || 0, overflowingButtons: buttons.filter(button => button.left < -1 || button.right > viewportWidth + 1) };
+      });
+      assert.ok(layout.documentWidth <= layout.viewportWidth + 1, 'document overflow at ' + width + 'px: ' + JSON.stringify(layout));
+      assert.ok(layout.contentScrollWidth <= layout.contentWidth + 1, 'page overflow at ' + width + 'px: ' + JSON.stringify(layout));
+      assert.deepEqual(layout.overflowingButtons, [], 'button overflow at ' + width + 'px: ' + JSON.stringify(layout.overflowingButtons));
+    }
     assert.deepEqual(pageErrors, [], 'browser pages should not throw uncaught JavaScript errors');
     await context.close();
   } finally {
