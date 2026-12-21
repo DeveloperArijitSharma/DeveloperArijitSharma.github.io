@@ -99,7 +99,7 @@ test('Lodha Inspiro 4.0.0 demo workspace browser smoke test', async () => {
 
     // Create a demo chat.
     await page.locator('.nav-item[data-page="messages"]').click();
-    await page.locator('[data-action="create-chat"]').click();
+    await page.locator('[data-action="create-chat"]').first().click();
     await page.locator('#chat-name').fill('4.0.0 QA Chat');
     await page.locator('#chat-type').selectOption('classmate');
     await page.locator('button[form="create-chat-form"]').click();
