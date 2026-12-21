@@ -134,4 +134,5 @@ test('teacher announcements accept file attachments and publish metadata', () =>
 
 test('browser smoke test selects one unambiguous create-chat action', () => {
   assert.match(browserSmoke, /locator\('\[data-action="create-chat"\]'\)\.first\(\)\.click\(\)/);
+  assert.match(browserSmoke, /getByText\('4\.0\.0 QA Chat', \{ exact: true \}\)\.first\(\)\.waitFor\(\)/);
 });
