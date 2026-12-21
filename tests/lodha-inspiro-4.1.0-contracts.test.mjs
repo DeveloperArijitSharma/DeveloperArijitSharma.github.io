@@ -204,3 +204,26 @@ test('mobile menus preserve breakpoint visibility while keeping control icons ce
   assert.match(css, /\.sidebar-collapse\{display:none\}\s*\.mobile-menu\{display:inline-grid/);
   assert.match(css, /place-items:center/);
 });
+
+
+test('parent overview cards keep their content inside padded body regions', () => {
+  assert.match(app, /family-panel-body/);
+  assert.match(app, /family-linked-body/);
+  assert.match(app, /family-student-card/);
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.family-panel-body\{display:flex/);
+  assert.match(css, /\.family-student-card\{min-width:0;max-width:100%;padding:15px\}/);
+});
+
+test('shared feature panels provide gutters to direct content outside form wrappers', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.feature-form-panel > :not\(\.panel-header\):not\(\.feature-form\):not\(\.panel-body\):not\(\.feature-list\)/);
+  assert.match(css, /max-width:calc\(100% - 32px\)/);
+  assert.match(css, /\.feature-form-panel > \.form-stack:not\(\.feature-form\)/);
+});
+
+test('browser smoke audit covers all main pages at five viewport widths', () => {
+  assert.match(browserSmoke, /const auditWidths = \[360, 390, 768, 1024, 1440\]/);
+  assert.match(browserSmoke, /for \(const \[pageId\] of pages\)/);
+  assert.match(browserSmoke, /badFeaturePanelChildren/);
+});
