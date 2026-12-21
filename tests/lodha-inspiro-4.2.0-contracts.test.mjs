@@ -157,7 +157,8 @@ test('browser smoke test selects one unambiguous create-chat action', () => {
 });
 
 
-const classroomMigration = readFileSync(new URL('../database/lodha-inspiro-4.2.0-classrooms-mail.sql', import.meta.url), 'utf8');
+const classroomMigration = readFileSync(new URL('../database/lodha-inspiro-4.1.0-classrooms-mail.sql', import.meta.url), 'utf8');
+const classroomJoinFixMigration = readFileSync(new URL('../database/lodha-inspiro-4.2.0-classroom-join-fix.sql', import.meta.url), 'utf8');
 
 test('4.2.0 classrooms are class-scoped and support student membership', () => {
   assert.match(classroomMigration, /create table if not exists public\.classroom_enrollments/i);
@@ -284,8 +285,8 @@ test('visually hidden file pickers cannot widen responsive settings pages', () =
 
 
 test('4.2.0 classroom join RPC avoids the output-parameter ambiguity', () => {
-  assert.match(classroomMigration, /on conflict on constraint classroom_enrollments_course_id_student_id_key do nothing/i);
-  assert.doesNotMatch(classroomMigration, /on conflict\s*\(course_id,\s*student_id\)/i);
+  assert.match(classroomJoinFixMigration, /on conflict on constraint classroom_enrollments_course_id_student_id_key do nothing/i);
+  assert.doesNotMatch(classroomJoinFixMigration, /on conflict\s*\(course_id,\s*student_id\)/i);
   assert.match(app, /supa\.rpc\('join_classroom_by_code'/);
 });
 
