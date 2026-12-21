@@ -1859,7 +1859,9 @@
   async function openCreateClassroomAssignmentModal(){
     const role=await getSchoolRole();
     if(!['teacher','coordinator','admin'].includes(role))throw new Error('Only teachers and school coordinators can publish assignments.');
-    const {data,error}=await supa.from('classroom_courses').select('id,name,section').eq('teacher_id',userId()).order('name');
+    let courseQuery=supa.from('classroom_courses').select('id,name,section').order('name');
+    if(role!=='admin')courseQuery=courseQuery.eq('teacher_id',userId());
+    const {data,error}=await courseQuery;
     if(error)throw error;
     const courses=data||[];
     if(!courses.length){
@@ -1875,7 +1877,10 @@
     if(assignmentError)throw assignmentError;
     const {data:course,error:courseError}=await supa.from('classroom_courses').select('id,teacher_id').eq('id',assignment.course_id).single();
     if(courseError)throw courseError;
-    if(course.teacher_id!==userId())throw new Error('You can only review submissions for your own courses.');
+    if(course.teacher_id!==userId()&&role!=='admin')throw new Error('You can only review submissions for your own courses.');
+    const rosterResult=await supa.rpc('get_classroom_roster',{p_course_id:course.id});
+    if(rosterResult.error)throw rosterResult.error;
+    const rosterNames=new Map((rosterResult.data||[]).map(item=>[item.student_id,item.display_name]));
     const {data,error}=await supa.from('classroom_submissions').select('student_id,text,submitted_at,returned_at').eq('assignment_id',assignmentId).order('submitted_at',{ascending:false});
     if(error)throw error;
     const submissions=data||[];
