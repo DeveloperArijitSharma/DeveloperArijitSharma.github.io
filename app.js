@@ -348,7 +348,7 @@
   }
   async function generateMockTest(form){
     const subject=$('#mock-subject')?.value.trim(),topic=$('#mock-topic')?.value.trim(),frequency=$('#mock-frequency')?.value||'daily',difficulty=$('#mock-difficulty')?.value||'mixed';
-    if(!subject||!topic)throw new Error('Enter a subject and topic.');if(!hasAnyAIKey)throw new Error('Add your Groq or Gemini API key in Settings → AI assistant to generate mock tests.');
+    if(!subject||!topic)throw new Error('Enter a subject and topic.');if(!hasAnyAIKey())throw new Error('Add your Groq or Gemini API key in Settings → AI assistant to generate mock tests.');
     const count=frequency==='monthly'?30:frequency==='weekly'?15:5,button=$('button[type="submit"]',form);if(button){button.disabled=true;button.textContent='Generating questions…';}
     try{
       const prompt='Create exactly '+count+' age-appropriate multiple-choice practice questions for a school student. Subject: '+subject+'. Topic: '+topic+'. Difficulty: '+difficulty+'. Frequency plan: '+frequency+'. Return only valid JSON with this schema: {"title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answerIndex":0,"explanation":"..."}]}. answerIndex must be an integer 0 to 3. Make the questions unambiguous, educational and varied. Do not include markdown.';
@@ -775,7 +775,7 @@
   async function sendGeneralAi(text){
     const prompt=text.trim();if(!prompt)return;
     local.aiMessages=local.aiMessages||[];local.aiMessages.push({role:'user',content:prompt,created_at:nowIso()});saveLocal();renderAiPage($('#page-content'));
-    if(!hasAnyAIKey){toast('Add your Groq or Gemini API key in Settings to enable live answers.','error');return;}
+    if(!hasAnyAIKey()){toast('Add your Groq or Gemini API key in Settings to enable live answers.','error');return;}
     const messages=[{role:'system',content:'You are Inspiro AI, a friendly and accurate student learning assistant. Explain clearly, use age-appropriate language, show steps for academic problems, and say when you are uncertain.'},...local.aiMessages.slice(-9).map(m=>({role:m.role,content:m.content}))];
     const holder=document.createElement('div');holder.className='chat-message';holder.id='ai-thinking';holder.innerHTML=`<div class="message-avatar">AI</div><div class="message-body"><div class="message-meta"><strong>Inspiro AI</strong><span>Thinking…</span></div><div class="message-bubble">${supabaseLoader('supabase-loader-inline')} Preparing an answer</div></div>`;$('#ai-messages').append(holder);$('#ai-messages').scrollTop=$('#ai-messages').scrollHeight;
     try{
@@ -1046,7 +1046,7 @@
     if(isLive()){const {error}=await supa.from('notebook_messages').insert({notebook_id:notebookId,...userMessage});if(error){toast(error.message,'error');return;}}
     else{local.notebookMessages[notebookId]=local.notebookMessages[notebookId]||[];local.notebookMessages[notebookId].push({...userMessage,id:uid()});saveLocal();}
     notebookTab='chat';await renderPage();
-    if(!hasAnyAIKey){toast('Add a Groq or Gemini API key in Settings to get a source-grounded answer.','error');return;}
+    if(!hasAnyAIKey()){toast('Add a Groq or Gemini API key in Settings to get a source-grounded answer.','error');return;}
     try{
       const response=await callAI([{role:'system',content:`You are Notebook AI. Answer only from the supplied source material. When possible mention the source title. If the answer is not supported by the sources, clearly say that the sources do not contain enough information. Do not invent facts.\n\nSOURCE MATERIAL:\n${context}`},{role:'user',content:prompt}],{temperature:.1,maxTokens:1300});
       const assistant={is_user:false,text:response,created_at:nowIso()};
@@ -1056,7 +1056,7 @@
     }catch(error){const text=`I couldn't complete the AI request: ${error.message}`;if(isLive()){await supa.from('notebook_messages').insert({notebook_id:notebookId,is_user:false,text});}else{local.notebookMessages[notebookId].push({id:uid(),is_user:false,text,created_at:nowIso()});saveLocal();}await renderPage();}
   }
   async function summarizeNotebook(id){
-    try{const data=await getNotebookData(id);if(!data.sources.length){toast('Add sources before generating a summary.','error');return;}if(!hasAnyAIKey){openAiKeyModal();return;}
+    try{const data=await getNotebookData(id);if(!data.sources.length){toast('Add sources before generating a summary.','error');return;}if(!hasAnyAIKey()){openAiKeyModal();return;}
       const context=data.sources.map(s=>`${s.title}\n${s.text_content||''}`).join('\n\n').slice(0,18000);const summary=await callAI([{role:'system',content:'Create a clear study summary using only the source text. Use headings and concise bullet points. Do not add outside facts.'},{role:'user',content:`Summarise these notebook sources:\n${context}`}],{maxTokens:1100,temperature:.2});
       const note={notebook_id:id,title:'AI source summary',content:summary};if(isLive()){const {error}=await supa.from('notebook_notes').insert(note);if(error)throw error;}else{local.notes[id]=local.notes[id]||[];local.notes[id].unshift({id:uid(),...note,created_at:nowIso(),updated_at:nowIso()});saveLocal();}notebookTab='notes';await renderPage();toast('Summary saved to Notes.');
     }catch(error){toast(error.message,'error');}
