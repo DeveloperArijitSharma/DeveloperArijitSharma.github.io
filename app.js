@@ -1568,7 +1568,6 @@
         case'create-alarm':{const days=[...form.querySelectorAll('input[name="alarm-day"]:checked')].map(x=>Number(x.value));await createAlarm($('#alarm-label').value,$('#alarm-time').value,days);break;}
         case'generate-mock-test':await generateMockTest(form);break;
         case'ai-tool':await runAiTool();break;
-        case'compose-mail':openComposeMail();break;
         case'submit-mock-test':await submitMockTest(form);break;
         case'join-call':await joinCallRoom($('#call-code').value);break;
         case'accept-parent-invite':{if(!isLive())throw new Error('Parent linking requires a connected Supabase account.');const code=$('#parent-invite-code').value.trim();const {error}=await supa.rpc('accept_parent_invite',{p_code:code});if(error)throw error;toast('Parent and student accounts are now linked.');await renderPage();break;}
