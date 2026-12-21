@@ -227,3 +227,13 @@ test('browser smoke audit covers all main pages at five viewport widths', () => 
   assert.match(browserSmoke, /for \(const \[pageId\] of pages\)/);
   assert.match(browserSmoke, /badFeaturePanelChildren/);
 });
+
+
+test('stylesheet and application assets bust the previous service-worker cache', () => {
+  assert.match(html, /styles\.css\?v=4\.1\.0-layout2/);
+  assert.match(html, /app\.js\?v=4\.1\.0-layout2/);
+  const serviceWorker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(serviceWorker, /lodha-inspiro-shell-v410-layout2/);
+  assert.match(serviceWorker, /styles\.css\?v=4\.1\.0-layout2/);
+  assert.match(serviceWorker, /app\.js\?v=4\.1\.0-layout2/);
+});
