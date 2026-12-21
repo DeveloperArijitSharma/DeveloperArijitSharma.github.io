@@ -96,6 +96,15 @@ test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
               return true;
             })
             .map(button => { const rect = button.getBoundingClientRect(); return { left: rect.left, right: rect.right, text: button.innerText }; });
+          const overflowNodes = [...root.querySelectorAll('*')]
+            .filter(el => el.getClientRects().length > 0 && el.scrollWidth > el.clientWidth + 1)
+            .map(el => {
+              const rect = el.getBoundingClientRect();
+              const style = getComputedStyle(el);
+              return { tag: el.tagName, id: el.id, className: String(el.className || '').slice(0, 90), clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, rectWidth: Math.round(rect.width), rectRight: Math.round(rect.right), overflowX: style.overflowX, whiteSpace: style.whiteSpace };
+            })
+            .sort((a, b) => (b.scrollWidth - b.clientWidth) - (a.scrollWidth - a.clientWidth))
+            .slice(0, 12);
           const badFeaturePanelChildren = [...root.querySelectorAll('.feature-form-panel')].flatMap(panel => {
             const panelRect = panel.getBoundingClientRect();
             return [...panel.children]
@@ -104,7 +113,7 @@ test('Lodha Inspiro 4.1.0 demo workspace browser smoke test', async () => {
               .map(child => ({ tag: child.tagName, className: child.className, left: child.getBoundingClientRect().left, right: child.getBoundingClientRect().right, panelLeft: panelRect.left, panelRight: panelRect.right }))
               .filter(item => item.left < item.panelLeft + 6 || item.right > item.panelRight - 6);
           });
-          return { viewportWidth, documentWidth: document.documentElement.scrollWidth, rootWidth: rootRect.width, rootScrollWidth: root.scrollWidth, rootClientWidth: root.clientWidth, overflowingButtons: buttons.filter(button => button.left < rootRect.left - 1 || button.right > viewportWidth + 1), badFeaturePanelChildren };
+          return { viewportWidth, documentWidth: document.documentElement.scrollWidth, rootWidth: rootRect.width, rootScrollWidth: root.scrollWidth, rootClientWidth: root.clientWidth, overflowNodes, overflowingButtons: buttons.filter(button => button.left < rootRect.left - 1 || button.right > viewportWidth + 1), badFeaturePanelChildren };
         });
         assert.ok(audit.documentWidth <= audit.viewportWidth + 1, pageId + ' document overflows at ' + width + 'px: ' + JSON.stringify(audit));
         assert.ok(audit.rootScrollWidth <= audit.rootClientWidth + 1, pageId + ' content overflows at ' + width + 'px: ' + JSON.stringify(audit));
