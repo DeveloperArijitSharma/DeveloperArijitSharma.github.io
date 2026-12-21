@@ -6,10 +6,10 @@ const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
 
-test('4.0.0 development marker is consistent', () => {
-  assert.match(app, /APP_VERSION\s*=\s*'4\.0\.0-dev'/);
-  assert.match(html, /v4\.0\.0-dev/);
-  assert.match(html, /app\.js\?v=4\.0\.0-dev/);
+test('4.0.0 release marker is consistent', () => {
+  assert.match(app, /APP_VERSION\s*=\s*'4\.0\.0'/);
+  assert.match(html, /v4\.0\.0/);
+  assert.match(html, /app\.js\?v=4\.0\.0/);
 });
 
 test('a valid Supabase session takes priority over stale demo state', () => {
@@ -76,4 +76,19 @@ test('mail form submission has one reachable compose-mail handler', () => {
   const cases = handler.match(/case'compose-mail':/g) || [];
   assert.equal(cases.length, 1, 'the form handler must not contain duplicate compose-mail cases');
   assert.match(handler, /case'compose-mail':await sendSchoolMail\(form\);break;/);
+});
+
+const storageSecurity = readFileSync(new URL('../database/lodha-inspiro-4.0.0-storage-role-security.sql', import.meta.url), 'utf8');
+const profileSecurity = readFileSync(new URL('../database/lodha-inspiro-4.0.0-profile-identity-security.sql', import.meta.url), 'utf8');
+
+test('storage object authorization uses database-backed school roles', () => {
+  assert.match(storageSecurity, /private\.is_school_staff\(\)/);
+  assert.match(storageSecurity, /private\.current_school_role\(\)/);
+  assert.doesNotMatch(storageSecurity, /auth\.jwt\(\)[\s\S]{0,120}user_metadata/);
+  assert.match(storageSecurity, /students and assigned staff read classroom recordings/);
+});
+
+test('school profile identity fields cannot be changed by browser users', () => {
+  assert.match(profileSecurity, /revoke insert, update, delete on table public\.school_profiles from authenticated/i);
+  assert.match(profileSecurity, /grant update \(display_name\) on table public\.school_profiles to authenticated/i);
 });
