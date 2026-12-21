@@ -122,6 +122,7 @@
   let fileFilter = 'all';
   let fileSearch = '';
   let selectedChat = null;
+  let currentAnnouncementRows = [];
   let messageChannel = null;
   let offlineDbPromise = null;
   let authIsSignup = false;
@@ -1773,23 +1774,22 @@
     let rows=local.announcements||[],errorText='';
     if(isLive()){
       rows=[];
-      const legacy=await supa.from('announcements').select('*').order('created_at',{ascending:false});
-      if(!legacy.error)rows=(legacy.data||[]).map(a=>({title:a.title||a.heading||'Announcement',body:a.body||a.message||a.description||'',created_at:a.created_at}));
-      const school=await supa.from('school_announcements').select('*').order('created_at',{ascending:false});
-      if(!school.error)rows=rows.concat((school.data||[]).map(a=>({title:a.title,body:a.body,created_at:a.created_at,attachment_path:a.attachment_path,attachment_name:a.attachment_name,attachment_mime_type:a.attachment_mime_type,attachment_size_bytes:a.attachment_size_bytes})));
+      const [legacy,school]=await Promise.all([
+        supa.from('announcements').select('*').order('created_at',{ascending:false}),
+        supa.from('school_announcements').select('*').order('created_at',{ascending:false})
+      ]);
+      if(!legacy.error)rows=(legacy.data||[]).map(item=>({title:item.title||item.heading||'Announcement',body:item.body||item.message||item.description||'',created_at:item.created_at,source:'legacy'}));
+      if(!school.error)rows=rows.concat((school.data||[]).map(item=>({id:item.id,title:item.title,body:item.body,created_at:item.created_at,attachment_path:item.attachment_path,attachment_name:item.attachment_name,attachment_mime_type:item.attachment_mime_type,attachment_size_bytes:item.attachment_size_bytes,source:'school'})));
       if(legacy.error&&school.error)errorText=legacy.error.message+'; '+school.error.message;
       rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     }
-    const releaseNotes=[{title:'Lodha Inspiro 4.0.0 is now available',body:'This release packages server-enforced school roles, private authorization helpers, consolidated row-level security policies and hardened database function search paths.',created_at:'2026-12-21T08:00:00.000Z'},{title:'Role-based school access',body:'School roles are stored in the database, not editable profile metadata. Admins manage staff roles and school announcements through database-enforced permissions.',created_at:'2026-12-21T08:05:00.000Z'},{title:'Database security hardening',body:'The 4.0.0 security migrations move internal authorization helpers into a private schema and pin search paths on trigger routines.',created_at:'2026-12-21T08:10:00.000Z'}];
-    rows=[...releaseNotes.map(x=>({...x,source:'release'})),...rows];
-    rows.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
-    const attachmentLinks=await Promise.all(rows.map(a=>createAnnouncementAttachmentLink(a)));
-    root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School notices, teacher-shared files and Lodha Inspiro product updates.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
-      (errorText?'<div class="key-warning" style="margin-bottom:14px">Could not load announcements: '+esc(errorText)+'. Apply the v3 feature migration for school notices.</div>':'')+
-      '<div class="grid grid-2">'+rows.map((a,i)=>'<article class="panel announcement-card" style="padding:16px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="badge info">SCHOOL UPDATE</span><span class="tiny muted">'+fmtDate(a.created_at)+'</span></div><h3 style="font:650 14px Manrope;margin:15px 0 8px">'+esc(a.title||'Announcement')+'</h3><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">'+esc(a.body||'')+'</p>'+(attachmentLinks[i]||'')+'</article>').join('')+'</div>'+
-      (rows.length?'<div class="tiny muted" style="margin-top:16px">Showing announcements visible to your account.</div>':emptyState('megaphone','No announcements yet','School notices will appear here when they are published.'))+'</div>';
+    currentAnnouncementRows=rows;
+    const cards=rows.map((item,index)=>'<article class="panel announcement-card announcement-open-card"><div class="announcement-card-top"><span class="badge info">SCHOOL ANNOUNCEMENT</span><span class="tiny muted">'+fmtDate(item.created_at)+'</span></div><h3>'+esc(item.title||'Announcement')+'</h3><p>'+esc(item.body||'')+'</p>'+(item.attachment_name?'<div class="announcement-file-label">'+icon('paperclip')+' '+esc(item.attachment_name)+'</div>':'')+'<button type="button" class="button button-secondary button-small" data-action="open-announcement" data-id="'+index+'">Open announcement '+icon('arrow-up-right')+'</button></article>').join('');
+    root.innerHTML='<div class="page-wrap">'+pageHeading('Announcements','School-wide notices and teacher-shared documents.','<button class="button button-secondary" data-action="refresh-page">'+icon('refresh')+' Refresh</button>')+
+      (errorText?'<div class="key-warning" style="margin-bottom:14px">Could not load announcements: '+esc(errorText)+'</div>':'')+
+      (cards?'<div class="grid grid-2 announcement-grid">'+cards+'</div>':emptyState('megaphone','No announcements yet','School-wide notices will appear here when they are published.'))+
+      (rows.length?'<div class="tiny muted" style="margin-top:16px">Showing school-wide announcements visible to your account. Class-specific posts are shown in Classrooms.</div>':'')+'</div>';
   }
-
 
   function renderAiProviderSettings(){
     const provider=prefs.aiProvider||'groq';
@@ -1914,6 +1914,13 @@
         case'save-mail-draft':await saveMailDraft();break;
         case'mail-folder':mailFolder=target.dataset.folder;selectedMailId=null;await renderPage();break;
         case'open-mail':await openMailMessage(id);break;
+        case'open-announcement':{
+          const announcement=currentAnnouncementRows[Number(id)];
+          if(!announcement)throw new Error('Announcement not found.');
+          const attachment=await createAnnouncementAttachmentLink(announcement);
+          modal(announcement.title||'Announcement','<article class="announcement-detail"><time>'+esc(fmtTime(announcement.created_at))+'</time><p>'+esc(announcement.body||'')+'</p>'+(attachment?'<div class="announcement-detail-file">'+attachment+'</div>':'')+'</article>',{wide:true,footer:"<button class=\"button button-primary\" data-action=\"close-modal\">Done</button>"});
+          break;
+        }
         case'reply-mail':{const message=mailRowsCache.find(m=>m.id===id);if(!message)throw new Error('Message not found.');openComposeMail(null,message);break;}
         case'delete-mail-draft':{if(isLive()){const {error}=await supa.from('school_mail_messages').delete().eq('id',id).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}else{local.mailMessages=local.mailMessages.filter(m=>m.id!==id);saveLocal();}selectedMailId=null;await renderPage();break;}
         case'alarm-toggle':await toggleAlarm(id,target.checked);break;
