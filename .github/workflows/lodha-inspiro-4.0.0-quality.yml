@@ -1,4 +1,4 @@
-name: Lodha Inspiro 4.0.0 quality checks
+name: Lodha Inspiro 4.1.0 quality checks
 
 on:
   push:
@@ -23,16 +23,16 @@ jobs:
         run: |
           node --check app.js
           node --check config.js
-          node --test tests/lodha-inspiro-4.0.0-contracts.test.mjs
+          node --test tests/lodha-inspiro-4.1.0-contracts.test.mjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
       - name: Run browser smoke tests
-        run: node --test tests/lodha-inspiro-4.0.0-browser-smoke.test.mjs
+        run: node --test tests/lodha-inspiro-4.1.0-browser-smoke.test.mjs
       - name: Check release marker, browser-safe config and role policy
         run: |
-          grep -q "APP_VERSION = '4.0.0'" app.js
-          grep -q "app.js?v=4.0.0" index.html
+          grep -q "APP_VERSION = '4.1.0'" app.js
+          grep -q "app.js?v=4.1.0" index.html
           ! grep -Eiq 'service[_-]?role[[:space:]]*[:=]|sb_secret_[A-Za-z0-9_-]+' config.js
-          ! grep -Eiq "auth\.jwt\(\).*user_metadata" database/lodha-inspiro-4.0.0-storage-role-security.sql
+          ! grep -Eiq "auth\.jwt\(\).*user_metadata" database/lodha-inspiro-4.1.0-storage-role-security.sql
