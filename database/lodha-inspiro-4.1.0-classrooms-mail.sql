@@ -294,3 +294,29 @@ revoke all on function public.join_classroom_by_code(text) from public, anon;
 grant execute on function public.join_classroom_by_code(text) to authenticated;
 
 commit;
+
+
+-- Expose only the student names in an accessible class roster (not email addresses).
+create or replace function public.get_classroom_roster(p_course_id uuid)
+returns table(student_id uuid, display_name text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Sign in to view a classroom roster.' using errcode = '42501';
+  end if;
+  if not (select private.can_access_classroom_course(p_course_id)) then
+    raise exception 'You are not a member of this classroom.' using errcode = '42501';
+  end if;
+  return query
+    select e.student_id, coalesce(sp.display_name, 'Student')::text
+    from public.classroom_enrollments e
+    join public.school_profiles sp on sp.user_id = e.student_id
+    where e.course_id = p_course_id
+    order by sp.display_name;
+end;
+$$;
+revoke all on function public.get_classroom_roster(uuid) from public, anon;
+grant execute on function public.get_classroom_roster(uuid) to authenticated;
