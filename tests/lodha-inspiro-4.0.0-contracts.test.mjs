@@ -68,3 +68,12 @@ test('course review and submission access is scoped in the UI', () => {
   assert.match(app, /myCourseIds\.has\(a\.course_id\)/);
   assert.match(app, /submissions\.some\(x=>x\.assignment_id===a\.id&&x\.student_id===userId\(\)\)/);
 });
+
+test('mail form submission has one reachable compose-mail handler', () => {
+  const start = app.indexOf('async function handleForms');
+  const end = app.indexOf('async function saveProfilePhoto', start);
+  const handler = app.slice(start, end);
+  const cases = handler.match(/case'compose-mail':/g) || [];
+  assert.equal(cases.length, 1, 'the form handler must not contain duplicate compose-mail cases');
+  assert.match(handler, /case'compose-mail':await sendSchoolMail\(form\);break;/);
+});
