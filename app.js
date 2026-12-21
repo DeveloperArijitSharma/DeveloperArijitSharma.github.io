@@ -1505,15 +1505,7 @@
             if(submissionsResult.error)throw submissionsResult.error;
             teacherSubmissions=submissionsResult.data||[];
           }
-          const studentIds=[...new Set(enrollments.filter(enrollment=>ids.has(enrollment.course_id)).map(enrollment=>enrollment.student_id))];
-          if(studentIds.length){
-            const profilesResult=await supa.from('school_profiles').select('user_id,display_name').in('user_id',studentIds);
-            if(profilesResult.error)throw profilesResult.error;
-            for(const course of managedCourses){
-              const rosterIds=enrollments.filter(item=>item.course_id===course.id).map(item=>item.student_id);
-              rosterByCourse[course.id]=rosterIds.map(id=>(profilesResult.data||[]).find(profile=>profile.user_id===id)).filter(Boolean);
-            }
-          }
+          // Roster names are fetched with the membership-checked roster RPC.
         }
       }catch(error){errorText=error.message||'Classrooms could not be loaded.';}
     }else{
@@ -1526,6 +1518,13 @@
     const managedCourses=courses.filter(course=>canManage&&(schoolRole==='admin'||course.teacher_id===userId()));
     const studentCourses=isLive()?courses.filter(course=>enrollments.some(item=>item.course_id===course.id&&item.student_id===userId())):courses;
     const visibleCourses=canManage?managedCourses:studentCourses;
+    if(isLive()&&visibleCourses.length){
+      const rosterResults=await Promise.all(visibleCourses.map(course=>supa.rpc('get_classroom_roster',{p_course_id:course.id})));
+      for(let index=0;index<visibleCourses.length;index++){
+        if(rosterResults[index].error)throw rosterResults[index].error;
+        rosterByCourse[visibleCourses[index].id]=(rosterResults[index].data||[]).map(row=>({user_id:row.student_id,display_name:row.display_name}));
+      }
+    }
     const visibleCourseIds=new Set(visibleCourses.map(course=>course.id));
     const visibleAssignments=assignments.filter(item=>visibleCourseIds.has(item.course_id));
     const mine=isLive()?studentSubmissions:(local.submissions||[]);
@@ -1549,14 +1548,15 @@
         :'<button class="button button-secondary button-small" data-action="refresh-page">'+icon('refresh')+' Refresh</button>';
     const courseCards=visibleCourses.map(course=>{
       const members=enrollments.filter(item=>item.course_id===course.id);
+      const roster=rosterByCourse[course.id]||[];
+      const studentCount=isLive()?roster.length:studentCount;
       const managed=canManage&&(schoolRole==='admin'||course.teacher_id===userId());
       const notices=announcements.filter(item=>item.course_id===course.id);
-      const roster=rosterByCourse[course.id]||[];
       const announcementRows=notices.map(notice=>'<article class="classroom-announcement"><div class="classroom-announcement-copy"><strong>'+esc(notice.title)+'</strong><p>'+esc(notice.body)+'</p><small>'+esc(fmtTime(notice.created_at))+'</small>'+(notice.attachment_name?'<div class="classroom-attachment" data-classroom-file="'+esc(notice.attachment_path||'')+'">'+icon('paperclip')+' '+esc(notice.attachment_name)+' · '+fmtBytes(notice.attachment_size_bytes)+'</div>':'')+'</div></article>').join('');
-      const rosterHtml=managed
+      const rosterHtml=roster.length
         ?roster.map(profile=>'<span class="classroom-member" title="'+esc(profile.display_name||'Student')+'">'+esc(initials(profile.display_name||'Student'))+' '+esc(profile.display_name||'Student')+'</span>').join('')
-        :'<span class="muted tiny">'+members.length+' enrolled student'+(members.length===1?'':'s')+'</span>';
-      return '<section class="panel classroom-card"><div class="classroom-card-head"><div class="classroom-card-mark">'+icon('graduation-cap')+'</div><div class="classroom-card-title"><h3>'+esc(course.name)+'</h3><p>'+esc(course.section||'Class group')+(course.description?' · '+esc(course.description):'')+'</p></div><span class="badge">'+members.length+' STUDENT'+(members.length===1?'':'S')+'</span></div>'+
+        :'<span class="muted tiny">'+studentCount+' enrolled student'+(studentCount===1?'':'s')+'</span>';
+      return '<section class="panel classroom-card"><div class="classroom-card-head"><div class="classroom-card-mark">'+icon('graduation-cap')+'</div><div class="classroom-card-title"><h3>'+esc(course.name)+'</h3><p>'+esc(course.section||'Class group')+(course.description?' · '+esc(course.description):'')+'</p></div><span class="badge">'+studentCount+' STUDENT'+(studentCount===1?'':'S')+'</span></div>'+
         (managed?'<div class="class-code-row"><span>Class code</span><kbd>'+esc(course.class_code||'CODE PENDING')+'</kbd><button class="button button-ghost button-small" data-action="copy-text" data-value="'+esc(course.class_code||'')+'">'+icon('copy')+' Copy</button><button class="button button-secondary button-small" data-action="create-classroom-announcement" data-id="'+esc(course.id)+'">'+icon('megaphone')+' Post class notice</button></div>':'')+
         '<div class="classroom-members"><strong>Class group</strong><div class="classroom-member-list">'+rosterHtml+'</div></div>'+
         '<div class="classroom-class-notices"><div class="classroom-section-heading"><strong>Class announcements</strong><span>'+notices.length+' notice'+(notices.length===1?'':'s')+'</span></div>'+(announcementRows||'<p class="muted tiny">No announcements have been posted for this class.</p>')+'</div></section>';
