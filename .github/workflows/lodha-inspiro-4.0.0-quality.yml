@@ -23,6 +23,7 @@ jobs:
         run: |
           node --check app.js
           node --check config.js
+          node --test tests/lodha-inspiro-4.0.0-contracts.test.mjs
       - name: Check release marker and browser-safe configuration
         run: |
           grep -q "APP_VERSION = '4.0.0-dev'" app.js
