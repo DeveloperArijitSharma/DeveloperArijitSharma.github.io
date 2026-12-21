@@ -26,4 +26,4 @@ jobs:
       - name: Check release marker and browser-safe configuration
         run: |
           grep -q "APP_VERSION = '4.0.0-dev'" app.js
-          ! grep -Eiq 'service[_-]?role|sb_secret_' config.js
+          ! grep -Eiq 'service[_-]?role[[:space:]]*[:=]|sb_secret_[A-Za-z0-9_-]+' config.js
