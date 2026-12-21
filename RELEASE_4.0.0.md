@@ -66,7 +66,8 @@ Deliver one reliable school workspace connecting students, parents, teachers, st
 - [x] Supabase health advisor reports no findings; performance advisor no longer reports missing FK indexes, repeated auth calls or duplicate permissive school policies.
 - [x] All 24 public tables have RLS enabled.
 - [x] Public privileged RPC implementations moved to `private` with invoker wrappers; security advisor no longer reports exposed `SECURITY DEFINER` RPCs.
-- [x] JavaScript syntax workflow added to GitHub Actions. The repository has not returned a workflow run or commit status yet, so the syntax check remains unverified.
+- [x] GitHub Actions JavaScript syntax and contract-test workflow passes on the current `main` branch.
+- [x] Removed an unreachable duplicate mail-form handler and added a regression test.
 - [ ] Leaked-password protection enabled in Supabase Auth settings. Supabase advisor still flags this setting; it must be enabled in the Auth dashboard.
 - [ ] No service-role or secret key is shipped to the browser.
 
