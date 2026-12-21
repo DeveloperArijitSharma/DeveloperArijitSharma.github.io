@@ -340,7 +340,6 @@
     }else if(url.pathname.startsWith('/storage/v1/object/')){
       responseBody=JSON.stringify({Key:url.pathname.split('/').slice(-2).join('/')});
     }
-    await clearOfflineResponseCache();
     return new Response(responseBody,{status,headers:{'Content-Type':'application/json'}});
   }
   async function flushOfflineQueue(){
@@ -517,7 +516,7 @@
   }
   function openSearch(){$('#search-overlay').classList.remove('hidden');$('#global-search-input').value='';renderSearchResults();setTimeout(()=>$('#global-search-input').focus(),20);}
   function closeSearch(){$('#search-overlay').classList.add('hidden');}
-  const SEARCH_PAGES=[['overview','Overview','layout-dashboard'],['ai','Inspiro AI','sparkles'],['notebooks','Notebooks','book-open'],['classwork','Classwork','graduation-cap'],['files','File Manager','folder'],['messages','Messages','messages-square'],['announcements','Announcements','megaphone'],['settings','Settings','settings']];
+  const SEARCH_PAGES=[['overview','Overview','layout-dashboard'],['ai','Inspiro AI','sparkles'],['notebooks','Notebooks','book-open'],['classwork','Classrooms','graduation-cap'],['files','File Manager','folder'],['messages','Messages','messages-square'],['announcements','Announcements','megaphone'],['settings','Settings','settings']];
   function renderSearchResults(){
     const q=$('#global-search-input').value.trim().toLowerCase();let items=SEARCH_PAGES.filter(x=>!q||x[1].toLowerCase().includes(q));
     const notebookMatches=(local.notebooks||[]).filter(n=>!q||n.title.toLowerCase().includes(q)).slice(0,5).map(n=>({title:n.title,sub:'Notebook',icon:'book-open',action:`open-notebook`,id:n.id}));
@@ -861,6 +860,7 @@
   async function uploadMailAttachments(files,groupId,existing=[]){
     const chosen=[...(files||[])];
     if(!chosen.length)return existing||[];
+    if(!isLive())throw new Error('Mail file attachments require a signed-in school account.');
     if(chosen.length+(existing||[]).length>8)throw new Error('A mail message can contain up to 8 attachments.');
     const total=chosen.reduce((sum,file)=>sum+file.size,0)+(existing||[]).reduce((sum,file)=>sum+Number(file.size||0),0);
     if(total>35*1024*1024)throw new Error('The combined mail attachments must be 35 MB or smaller.');
@@ -884,7 +884,7 @@
     const bcc=replyTo?'':(initial.bcc_emails||[]).join(', ');
     const subject=replyTo?(String(replyTo.subject||'').startsWith('Re:')?replyTo.subject:'Re: '+(replyTo.subject||'')):(initial.subject||'');
     const bodyHtml=replyTo?'<p><br><br>----- Original message -----</p><p>'+esc(replyTo.body||'')+'</p>':sanitizeMailHtml(initial.body_html||esc(initial.body||'').replace(/\n/g,'<br>'));
-    const thread=replyTo?(replyTo.thread_id||replyTo.message_group_id||replyTo.id||''):(initial.thread_id||'');
+    const thread=replyTo?(replyTo.thread_id||replyTo.id||''):(initial.thread_id||'');
     const draftId=initial.status==='draft'?initial.id:'';
     const groupId=initial.message_group_id||uid();
     const attachments=initial.attachments||[];
@@ -2121,7 +2121,7 @@
   }
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
-    if(event.target.id==='file-search')handleChanges(event);
+    if(event.target.id==='file-search'||event.target.id==='student-directory-search')handleChanges(event);
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
