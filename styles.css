@@ -1042,3 +1042,32 @@ input[type="checkbox"],input[type="radio"]{
   .review-fields{grid-template-columns:minmax(0,1fr)}
   .review-feedback-head{align-items:flex-start;flex-wrap:wrap}
 }
+
+
+/* 5.0.0: adaptive low-power rendering. Layout and controls remain unchanged. */
+body.performance-lite .liquid-cursor,
+body.performance-lite .auth-glow,
+body.performance-lite .supabase-loader-orbit{display:none!important}
+body.performance-lite .auth-card,
+body.performance-lite .sidebar,
+body.performance-lite .topbar,
+body.performance-lite .overlay,
+body.performance-lite .modal-backdrop{backdrop-filter:none!important}
+body.performance-lite .auth-card,
+body.performance-lite .panel,
+body.performance-lite .toast,
+body.performance-lite .modal{box-shadow:none!important}
+body.performance-lite .page-wrap,
+body.performance-lite .page-wrap *,
+body.performance-lite .auth-card,
+body.performance-lite .button,
+body.performance-lite .nav-item,
+body.performance-lite .panel,
+body.performance-lite .metric-card,
+body.performance-lite .notebook-card,
+body.performance-lite .file-card{animation:none!important;transition:none!important}
+body.performance-lite .metric-card:hover,
+body.performance-lite .notebook-card:hover,
+body.performance-lite .file-card:hover,
+body.performance-lite .quick-action-card:hover,
+body.performance-lite .study-tool:hover{transform:none!important;box-shadow:none!important}
