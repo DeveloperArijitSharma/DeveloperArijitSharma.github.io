@@ -26,10 +26,10 @@ test('parent and guardian panels keep consistent inner spacing', () => {
   assert.match(styles, /\.family-link-panel \.family-panel-body p\{width:100%;overflow-wrap:anywhere\}/);
 });
 
-test('4.2.0 release marker is consistent', () => {
-  assert.match(app, /APP_VERSION\s*=\s*'4\.2\.0'/);
-  assert.match(html, /v4\.2\.0/);
-  assert.match(html, /app\.js\?v=4\.2\.0/);
+test('4.7.0 release marker is consistent', () => {
+  assert.match(app, /APP_VERSION\s*=\s*'4\.7\.0'/);
+  assert.match(html, /v4\.7\.0/);
+  assert.match(html, /app\.js\?v=4\.7\.0/);
 });
 
 test('a valid Supabase session takes priority over stale demo state', () => {
@@ -153,7 +153,7 @@ test('teacher announcements accept file attachments and publish metadata', () =>
 
 test('browser smoke test selects one unambiguous create-chat action', () => {
   assert.match(browserSmoke, /locator\('\[data-action="create-chat"\]'\)\.first\(\)\.click\(\)/);
-  assert.match(browserSmoke, /getByText\('4\.2\.0 QA Chat', \{ exact: true \}\)\.first\(\)\.waitFor\(\)/);
+  assert.match(browserSmoke, /getByText\('4\.7\.0 QA Chat', \{ exact: true \}\)\.first\(\)\.waitFor\(\)/);
 });
 
 
@@ -197,7 +197,7 @@ test('offline support caches Supabase reads and queues supported database writes
 });
 
 test('responsive pass prevents native file controls and actions from overflowing', () => {
-  assert.match(html, /app\.js\?v=4\.2\.0/);
+  assert.match(html, /app\.js\?v=4\.7\.0/);
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(css, /input\[type=file\]\{display:block;width:100%;min-width:0;max-width:100%/);
   assert.match(css, /\.sidebar-collapse,\.mobile-menu\{display:inline-grid;place-items:center/);
@@ -250,12 +250,12 @@ test('browser smoke audit covers all main pages at five viewport widths', () => 
 
 
 test('stylesheet and application assets bust the previous service-worker cache', () => {
-  assert.match(html, /styles\.css\?v=4\.2\.0-auth1/);
-  assert.match(html, /app\.js\?v=4\.2\.0-auth1/);
+  assert.match(html, /styles\.css\?v=4\.7\.0-auth1/);
+  assert.match(html, /app\.js\?v=4\.7\.0-auth1/);
   const serviceWorker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(serviceWorker, /lodha-inspiro-shell-v420-auth1/);
-  assert.match(serviceWorker, /styles\.css\?v=4\.2\.0-auth1/);
-  assert.match(serviceWorker, /app\.js\?v=4\.2\.0-auth1/);
+  assert.match(serviceWorker, /lodha-inspiro-shell-v470-ai2-connect1/);
+  assert.match(serviceWorker, /styles\.css\?v=4\.7\.0-auth1/);
+  assert.match(serviceWorker, /app\.js\?v=4\.7\.0-auth1/);
 });
 
 
@@ -263,10 +263,10 @@ test('parent overview body cards always have explicit inner padding and cache-bu
   const cssText = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(cssText, /\.family-link-panel>\.family-panel-body\{[^}]*padding:16px!important/s);
   assert.match(cssText, /\.family-linked-body\{[^}]*padding:16px!important/s);
-  assert.match(html, /styles\.css\?v=4\.2\.0-auth1/);
-  assert.match(html, /app\.js\?v=4\.2\.0-auth1/);
+  assert.match(html, /styles\.css\?v=4\.7\.0-auth1/);
+  assert.match(html, /app\.js\?v=4\.7\.0-auth1/);
   const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /lodha-inspiro-shell-v420-auth1/);
+  assert.match(worker, /lodha-inspiro-shell-v470-ai2-connect1/);
 });
 
 test('form checkboxes do not inherit full-width text-field sizing', () => {
