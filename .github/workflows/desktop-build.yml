@@ -1,0 +1,48 @@
+name: Desktop Builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v4.7.0"
+      - "desktop-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            command: --win nsis portable --x64
+            artifact: windows-x64
+          - label: Windows ARM64
+            os: windows-latest
+            command: --win nsis --arm64
+            artifact: windows-arm64
+          - label: macOS universal DMG
+            os: macos-latest
+            command: --mac dmg --universal
+            artifact: macos-universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build dependencies
+        run: npm install --no-audit --no-fund
+      - name: Package desktop app
+        run: npx electron-builder ${{ matrix.command }}
+      - name: Upload desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lodha-inspiro-${{ matrix.artifact }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
