@@ -119,3 +119,16 @@ test('cached cloud sign-in can still attempt session restoration while offline',
   assert.match(sw, /supabaseSdk=url\.hostname==='cdn\.jsdelivr\.net'/);
   assert.match(sw, /if\(cached\)return cached/);
 });
+
+
+test('Overview avoids count-only cloud requests for quick-launch tiles', async () => {
+  const app = await read('app.js');
+  const start = app.indexOf('async function renderOverview(root)');
+  const end = app.indexOf('function renderAiPage(root)', start);
+  assert.ok(start >= 0 && end > start);
+  const overview = app.slice(start, end);
+  assert.doesNotMatch(overview, /countRows/);
+  assert.match(overview, /notebookSummary/);
+  assert.match(overview, /fileSummary/);
+  assert.match(overview, /chatSummary/);
+});
