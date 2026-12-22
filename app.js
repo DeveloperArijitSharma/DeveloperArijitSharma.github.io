@@ -516,7 +516,7 @@
     initSupabase();
     if(window.inspiroDesktop?.onAuthCallback)window.inspiroDesktop.onAuthCallback(handleDesktopAuthCallback);
     const demoSaved=localStorage.getItem('lodha_inspiro_demo')==='1';
-    if(hasStoredCloudSession()&&navigator.onLine){
+    if(hasStoredCloudSession()){
       $('#auth-connection-note').textContent='Restoring your secure session…';
       try{
         const ready=await loadSupabaseSdk();
