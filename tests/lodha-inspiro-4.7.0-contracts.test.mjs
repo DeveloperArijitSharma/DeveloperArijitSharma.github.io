@@ -108,3 +108,12 @@ test('short-lived read caching is user-scoped, bounded and invalidated after wri
   assert.match(app, /clearApiReadCache\(\)/);
   assert.match(app, /void offlineDbPut\('responses',cacheKey/);
 });
+
+
+test('cached cloud sign-in can still attempt session restoration while offline', async () => {
+  const app = await read('app.js');
+  const sw = await read('sw.js');
+  assert.match(app, /if\(hasStoredCloudSession\(\)\)\{/);
+  assert.match(sw, /supabaseSdk=url\.hostname==='cdn\.jsdelivr\.net'/);
+  assert.match(sw, /if\(cached\)return cached/);
+});
