@@ -1,5 +1,5 @@
 -- Lodha Inspiro 4.6.0: classroom attendance
--- Apply after the base classroom tables and the v3.3 private authorization helpers.
+-- Apply after the base classroom tables, v3.3 private authorization helpers, and database/lodha-inspiro-4.1.0-classrooms-mail.sql (which creates classroom_enrollments and the course membership structure).
 -- Review the policies against your school's intended staff roles before production use.
 
 create table if not exists public.classroom_attendance (
