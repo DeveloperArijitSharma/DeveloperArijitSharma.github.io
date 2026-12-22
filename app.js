@@ -1243,11 +1243,6 @@
     modal('Workspace help',`<div class="form-stack"><p class="muted">Lodha Inspiro brings your study tools together in one browser workspace.</p><div class="project-info-list"><div class="project-info-row"><span>Cloud data</span><strong>Supabase Auth + Database + Storage</strong></div><div class="project-info-row"><span>AI provider</span><strong>Groq API (your key required)</strong></div><div class="project-info-row"><span>Offline demo</span><strong>Browser local storage</strong></div></div><p class="tiny muted">The Supabase publishable key is safe to expose in a client app only when database policies protect private rows. Never add a service_role key here.</p></div>`,{footer:`<button class="button button-primary" data-action="close-modal">Got it</button>`});
   }
 
-  async function countRows(table, localCount){
-    if(!isLive())return localCount;
-    try{const {count,error}=await supa.from(table).select('id',{count:'estimated',head:true});if(error)throw error;return count??0;}catch{return null;}
-  }
-
   const DASHBOARD_WIDGETS=[
     {key:'reminders',label:'Reminders',description:'Upcoming study tasks'},
     {key:'tests',label:'AI mock tests',description:'Your practice-test progress'},
@@ -1266,24 +1261,18 @@
   }
 
   async function renderOverview(root){
-    let notebooks=local.notebooks.length,files=local.files.length,chats=local.chats.length;
+    const notebookSummary=isLive()?'Open your study spaces':local.notebooks.length+' study spaces';
+    const fileSummary=isLive()?'Browse your saved files':local.files.length+' saved files';
+    const chatSummary=isLive()?'Open your conversations':local.chats.length+' conversations';
     let reminders=local.reminders||[],tests=local.mockTests||[],alarms=local.alarms||[],mail=local.mailMessages||[],notices=local.announcements||[];
     if(isLive()){
-      // Start all overview reads together. Previously the three counts completed
-      // before the five dashboard reads even began, adding a full network round-trip.
-      const [counts,results]=await Promise.all([
-        Promise.all([
-          countRows('notebooks',local.notebooks.length),
-          countRows('file_manager_files',local.files.length),
-          countRows('chats',local.chats.length)
-        ]),
-        Promise.allSettled([
-          fetchReminders(),loadMockTests(),loadAlarms(),
-          supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100),
-          supa.from('school_announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(4)
-        ])
+      // Only load data used by dashboard cards. Quick-launch tiles stay available
+      // without separate count-only queries to three additional database tables.
+      const results=await Promise.allSettled([
+        fetchReminders(),loadMockTests(),loadAlarms(),
+        supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100),
+        supa.from('school_announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(4)
       ]);
-      [notebooks,files,chats]=counts;
       if(results[0].status==='fulfilled')reminders=results[0].value;
       if(results[1].status==='fulfilled')tests=results[1].value;
       if(results[2].status==='fulfilled')alarms=results[2].value;
@@ -1312,13 +1301,13 @@
       '</div>'+
       '<section class="overview-launch"><div class="overview-launch-heading"><div><strong>Quick launch</strong><span>Jump directly to a workspace</span></div></div><div class="overview-launch-grid">'+
         '<button class="launch-tile" data-action="navigate-page" data-page="ai-tools"><span>'+icon('wand')+'</span><strong>AI study tools</strong><small>AI, flashcards and mock tests</small></button>'+
-        '<button class="launch-tile" data-action="navigate-page" data-page="messages"><span>'+icon('messages-square')+'</span><strong>Messages</strong><small>Chats and calls</small></button>'+
-        '<button class="launch-tile" data-action="navigate-page" data-page="notebooks"><span>'+icon('book-open')+'</span><strong>Notebooks</strong><small>'+notebooks+' study spaces</small></button>'+
-        '<button class="launch-tile" data-action="navigate-page" data-page="files"><span>'+icon('folder')+'</span><strong>File Manager</strong><small>'+files+' saved files</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="messages"><span>'+icon('messages-square')+'</span><strong>Messages</strong><small>'+chatSummary+'</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="notebooks"><span>'+icon('book-open')+'</span><strong>Notebooks</strong><small>'+notebookSummary+'</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="files"><span>'+icon('folder')+'</span><strong>File Manager</strong><small>'+fileSummary+'</small></button>'+
         '<button class="launch-tile" data-action="navigate-page" data-page="mail"><span>'+icon('mail')+'</span><strong>School Mail</strong><small>'+unread+' unread messages</small></button>'+
         '<button class="launch-tile" data-action="navigate-page" data-page="classwork"><span>'+icon('graduation-cap')+'</span><strong>Classwork</strong><small>Assignments and submissions</small></button>'+
       '</div></section>'+
-      '<div class="overview-footer-note"><span>'+icon('activity')+'</span><span>Workspace overview · '+chats+' conversations · '+notices.length+' school notices</span><button class="text-button" data-action="show-shortcuts">Keyboard shortcuts</button></div>'+
+      '<div class="overview-footer-note"><span>'+icon('activity')+'</span><span>Workspace overview · '+notices.length+' school notices</span><button class="text-button" data-action="show-shortcuts">Keyboard shortcuts</button></div>'+
     '</div>';
   }
 
