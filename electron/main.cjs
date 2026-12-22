@@ -8,6 +8,8 @@ const DEFAULT_APP_URL = 'https://developerarijitsharma.github.io/';
 const APP_URL = process.env.INSPIRO_APP_URL || DEFAULT_APP_URL;
 const APP_ORIGIN = new URL(APP_URL).origin;
 const isDevelopment = !app.isPackaged;
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
 
 if (new URL(APP_URL).protocol !== 'https:' &&
     !(isDevelopment && ['localhost', '127.0.0.1'].includes(new URL(APP_URL).hostname))) {
