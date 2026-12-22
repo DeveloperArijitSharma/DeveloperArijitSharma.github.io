@@ -60,6 +60,7 @@ test('Electron renderer security and OAuth protocol are configured', async () =>
   assert.match(main, /contextIsolation:\s*true/);
   assert.match(main, /nodeIntegration:\s*false/);
   assert.match(main, /sandbox:\s*true/);
+  assert.match(main, /app\.requestSingleInstanceLock\(\)/);
   assert.match(main, /lodhainspiro/);
   assert.match(preload, /contextBridge\.exposeInMainWorld/);
   assert.equal(pkg.devDependencies.electron, '45.8.2');
