@@ -43,6 +43,10 @@ test('attendance migration and client hooks are present', async () => {
   assert.match(sql, /enable row level security/i);
   assert.match(sql, /private\.is_school_admin/);
   assert.match(sql, /classroom_enrollments/);
+  assert.match(app, /classroom_submission_reviews/);
+  assert.match(app, /data-form=\\?['\"]review-classroom-submissions/);
+  assert.match(sql, /create table if not exists public\\.classroom_submission_reviews/i);
+  assert.match(sql, /Students read their own classroom feedback/);
 });
 
 test('messages use the reply field and preserve the ownership trigger', async () => {
