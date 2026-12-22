@@ -145,3 +145,25 @@ Apply these in order after the base schema and earlier feature migrations:
 5. `database/lodha-inspiro-v3.4-search-path.sql`
 
 A combined copy is available at `database/lodha-inspiro-v3.3-v3.4-release.sql`. Do not apply both the combined file and the two individual migrations. The SQL files being present in GitHub does not mean they have been applied to the connected Supabase project. After applying them, verify role access and run Supabase database security/performance advisors.
+
+
+## Lodha Inspiro 4.7.0 release branch
+
+The release/5.0-prep-4.3-to-4.7 branch preserves the current 4.2.0 interface and adds the 4.3–4.7 foundations in-place. It does not replace the navigation, theme or page design.
+
+### Included in this branch
+- 4.3.0: release metadata and service-worker cache alignment.
+- 4.4.0: hosted Electron desktop shell for Windows and macOS. The app loads the existing hosted web application; it does not bundle a second copy of the website.
+- 4.5.0: study files can be extracted into the existing Inspiro AI context (TXT, MD, CSV, JSON, PDF, DOCX, PPTX, PNG, JPG and WEBP).
+- 4.6.0: attendance marking is added to teacher/admin classroom cards. Apply database/lodha-inspiro-4.6.0-classroom-attendance.sql after the existing classroom and v3.3 private-helper migrations before using it with Supabase.
+- 4.7.0: threaded replies use the existing messages.reply_to_message_id field. Apply database/supabase_messaging_schema.sql if that field has not already been added.
+
+### Desktop packaging
+See DESKTOP_BUILD.md. Windows x64/ARM64 and macOS universal DMG GitHub Actions builds are configured. Google sign-in in the desktop wrapper uses the system browser and the lodhainspiro://auth/callback deep link. Add that URL to the Supabase Auth redirect allow-list. Google OAuth client secrets remain in Supabase.
+
+### Important deployment notes
+- The new SQL migration is committed but has not been applied to your Supabase project from this GitHub workflow.
+- AI study-source extraction uses the existing browser-side AI provider setup. Extracted text remains in this browser until cleared, and is sent to the configured AI provider when you submit a prompt.
+- The Electron wrapper is hosted-mode: the Windows/macOS app requires a network connection to load the existing site. Offline caching remains a web/PWA capability; AI calls still require internet and a configured AI key.
+- Code signing/notarisation are not configured. Public distribution may show operating-system trust warnings until signing credentials are configured.
+- Build artifacts are produced by GitHub Actions; no Windows EXE or macOS DMG is claimed until those jobs complete successfully.
