@@ -2066,14 +2066,50 @@
     const {data,error}=await supa.from('classroom_submissions').select('student_id,text,submitted_at,returned_at').eq('assignment_id',assignmentId).order('submitted_at',{ascending:false});
     if(error)throw error;
     const submissions=data||[];
-    const body=submissions.length?submissions.map((item,index)=>'<article class="assignment-card"><div class="assignment-mark">'+icon('user')+'</div><div class="assignment-copy"><strong>'+esc(rosterNames.get(item.student_id)||('Student '+(index+1)))+' · '+esc(String(item.student_id).slice(0,8))+'</strong><p>'+esc(item.text||'No text response was included.')+'</p><div class="assignment-meta"><span>Submitted '+esc(fmtTime(item.submitted_at))+'</span>'+(item.returned_at?'<span class="badge success">RETURNED</span>':'')+'</div></div></article>').join(''):'<div class="empty-state compact-empty"><h3>No submissions yet</h3><p>Student responses will appear here when they submit this assignment.</p></div>';
-    modal(assignment.title+' · Submissions',body,{wide:true,footer:'<button class="button button-primary" data-action="close-modal">Done</button>'});
+    let reviews=[];
+    if(submissions.length){
+      const reviewResult=await supa.from('classroom_submission_reviews').select('student_id,score,feedback,graded_at').eq('assignment_id',assignmentId);
+      if(reviewResult.error)throw new Error('Grading is not ready yet. Apply the 4.6.0 Classroom feedback migration. '+reviewResult.error.message);
+      reviews=reviewResult.data||[];
+    }
+    const reviewByStudent=new Map(reviews.map(review=>[review.student_id,review]));
+    const cards=submissions.map((item,index)=>{
+      const review=reviewByStudent.get(item.student_id)||{};
+      const studentName=rosterNames.get(item.student_id)||('Student '+(index+1));
+      return '<article class="assignment-card review-submission-card"><div class="assignment-mark">'+icon('user')+'</div><div class="assignment-copy"><strong>'+esc(studentName)+' · '+esc(String(item.student_id).slice(0,8))+'</strong><p>'+esc(item.text||'No text response was included.')+'</p><div class="assignment-meta"><span>Submitted '+esc(fmtTime(item.submitted_at))+'</span>'+(item.returned_at?'<span class="badge success">RETURNED</span>':'')+'</div><div class="review-fields"><div class="form-field"><label for="review-score-'+esc(item.student_id)+'">Score (out of 100)</label><input class="text-input" id="review-score-'+esc(item.student_id)+'" data-review-score type="number" min="0" max="100" step="0.5" placeholder="Not graded" value="'+(review.score===null||review.score===undefined?'':esc(String(review.score)))+'"></div><div class="form-field"><label for="review-feedback-'+esc(item.student_id)+'">Teacher feedback</label><textarea class="textarea-input" id="review-feedback-'+esc(item.student_id)+'" data-review-feedback rows="2" maxlength="4000" placeholder="Add constructive feedback…">'+esc(review.feedback||'')+'</textarea></div><input type="hidden" data-review-student value="'+esc(item.student_id)+'"></div>'+(review.graded_at?'<div class="tiny muted">Last reviewed '+esc(fmtTime(review.graded_at))+'</div>':'')+'</div></article>';
+    }).join('');
+    const body=submissions.length
+      ?'<form id="review-classroom-submissions-form" data-form="review-classroom-submissions" class="form-stack"><input type="hidden" id="review-assignment-id" value="'+esc(assignmentId)+'"><div class="review-submission-list">'+cards+'</div></form>'
+      :'<div class="empty-state compact-empty"><h3>No submissions yet</h3><p>Student responses will appear here when they submit this assignment.</p></div>';
+    const footer=submissions.length
+      ?'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit" form="review-classroom-submissions-form">Save grades and feedback</button>'
+      :'<button class="button button-primary" data-action="close-modal">Done</button>';
+    modal(assignment.title+' · Submissions',body,{wide:true,footer});
   }
   async function openSubmitAssignmentModal(id){
-    let assignments=local.assignments||[],courses=local.courses||[];if(isLive()){try{const c=await supa.from('classroom_courses').select('*');if(!c.error)courses=c.data||[];const ids=courses.map(x=>x.id);if(ids.length){const a=await supa.from('classroom_assignments').select('*').in('course_id',ids);if(!a.error)assignments=a.data||[];}}catch{}}
-    const assignment=assignments.find(a=>a.id===id);if(!assignment){toast('Assignment not found.','error');return;}let submission=null;try{submission=await getSubmission(id);}catch(error){toast(error.message,'error');}
+    let assignments=local.assignments||[],courses=local.courses||[];
+    if(isLive()){
+      try{
+        const c=await supa.from('classroom_courses').select('*');if(!c.error)courses=c.data||[];
+        const ids=courses.map(x=>x.id);
+        if(ids.length){const a=await supa.from('classroom_assignments').select('*').in('course_id',ids);if(!a.error)assignments=a.data||[];}
+      }catch{}
+    }
+    const assignment=assignments.find(a=>a.id===id);
+    if(!assignment){toast('Assignment not found.','error');return;}
+    let submission=null,review=null;
+    try{submission=await getSubmission(id);}catch(error){toast(error.message,'error');}
+    if(isLive()&&submission){
+      const {data,error}=await supa.from('classroom_submission_reviews').select('score,feedback,graded_at').eq('assignment_id',id).eq('student_id',userId()).maybeSingle();
+      if(error){
+        if(!/classroom_submission_reviews/i.test(error.message||''))throw error;
+      }else review=data;
+    }
     const course=courses.find(c=>c.id===assignment.course_id);
-    modal(assignment.title,`<div class="form-stack"><div><span class="badge info">${esc(course?.name||'CLASSWORK')}</span><p class="tiny muted" style="margin:9px 0 0">Due ${fmtDate(assignment.due_at)}</p></div><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">${esc(assignment.description||'No further instructions.')}</p><form data-form="submit-assignment" id="submit-assignment-form" class="form-stack"><input type="hidden" id="assignment-id" value="${esc(id)}"><div class="form-field"><label for="assignment-response">Your response</label><textarea id="assignment-response" class="textarea-input" placeholder="Write your answer or paste your work here…">${esc(submission?.text||'')}</textarea></div></form>${submission?`<span class="badge success">Last submitted ${fmtTime(submission.submitted_at)}</span>`:''}</div>`,{footer:`<button class="button button-secondary" data-action="close-modal">Close</button><button class="button button-primary" form="submit-assignment-form" type="submit">${submission?'Update submission':'Submit work'}</button>`});
+    const feedback=review
+      ?'<section class="review-feedback"><div class="review-feedback-head"><strong>Teacher feedback</strong><span class="badge success">'+(review.score===null||review.score===undefined?'Reviewed':esc(String(review.score))+' / 100')+'</span></div>'+(review.feedback?'<p>'+esc(review.feedback)+'</p>':'<p class="muted">Your teacher has reviewed this submission.</p>')+'<small>Reviewed '+esc(fmtTime(review.graded_at))+'</small></section>'
+      :'';
+    modal(assignment.title,\`<div class="form-stack"><div><span class="badge info">\${esc(course?.name||'CLASSWORK')}</span><p class="tiny muted" style="margin:9px 0 0">Due \${fmtDate(assignment.due_at)}</p></div><p style="font-size:11px;line-height:1.65;color:var(--text-2);margin:0">\${esc(assignment.description||'No further instructions.')}</p>\${feedback}<form data-form="submit-assignment" id="submit-assignment-form" class="form-stack"><input type="hidden" id="assignment-id" value="\${esc(id)}"><div class="form-field"><label for="assignment-response">Your response</label><textarea id="assignment-response" class="textarea-input" placeholder="Write your answer or paste your work here…">\${esc(submission?.text||'')}</textarea></div></form>\${submission?\`<span class="badge success">Last submitted \${fmtTime(submission.submitted_at)}</span>\`:''}</div>\`,{footer:\`<button class="button button-secondary" data-action="close-modal">Close</button><button class="button button-primary" form="submit-assignment-form" type="submit">\${submission?'Update submission':'Submit work'}</button>\`});
   }
   function openCreateChatModal(){modal('New conversation',`<form data-form="create-chat" id="create-chat-form" class="form-stack"><div class="form-field"><label for="chat-name">Conversation or group name</label><input id="chat-name" class="text-input" placeholder="e.g. Science revision group" required></div><div class="form-field"><label for="chat-type">Conversation type</label><select id="chat-type" class="select-input"><option value="classmate">Classmate</option><option value="teacher">Teacher</option><option value="group">Group</option></select></div><p class="tiny muted">This creates a chat record using the same chat type and name fields as your Flutter app. Participant membership and RLS are controlled by your existing database setup.</p></form>`,{footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="create-chat-form" type="submit">Create conversation</button>`});}
   function openCreateFolderModal(){modal('Create folder',`<form data-form="create-folder" id="create-folder-form" class="form-stack"><div class="form-field"><label for="folder-name">Folder name</label><input id="folder-name" class="text-input" placeholder="e.g. Science project" required></div></form>`,{footer:`<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" form="create-folder-form" type="submit">Create folder</button>`});}
@@ -2251,6 +2287,30 @@
           closeModal();toast('Assignment published.');await renderPage();break;
         }
 
+        case'review-classroom-submissions':{
+          if(!isLive())throw new Error('Grading requires a connected teacher account.');
+          const role=await getSchoolRole();
+          if(!['teacher','coordinator','admin'].includes(role))throw new Error('Only teachers and school administrators can grade submissions.');
+          const assignmentId=$('#review-assignment-id').value;
+          const {data:assignment,error:assignmentError}=await supa.from('classroom_assignments').select('id,course_id').eq('id',assignmentId).single();
+          if(assignmentError)throw assignmentError;
+          const {data:course,error:courseError}=await supa.from('classroom_courses').select('id,teacher_id').eq('id',assignment.course_id).single();
+          if(courseError)throw courseError;
+          if(role!=='admin'&&course.teacher_id!==userId())throw new Error('You can only grade work for your own courses.');
+          const rows=[...form.querySelectorAll('[data-review-student]')].map(studentField=>{
+            const studentId=studentField.value;
+            const scoreField=form.querySelector('[data-review-score]#review-score-'+CSS.escape(studentId));
+            const feedbackField=form.querySelector('[data-review-feedback]#review-feedback-'+CSS.escape(studentId));
+            const rawScore=scoreField?.value.trim()||'';
+            const score=rawScore===''?null:Number(rawScore);
+            if(score!==null&&(!Number.isFinite(score)||score<0||score>100))throw new Error('Scores must be between 0 and 100.');
+            return {assignment_id:assignmentId,student_id:studentId,grader_id:userId(),score,feedback:(feedbackField?.value||'').trim(),graded_at:nowIso()};
+          });
+          if(!rows.length)throw new Error('There are no submissions to review.');
+          const {error}=await supa.from('classroom_submission_reviews').upsert(rows,{onConflict:'assignment_id,student_id'});
+          if(error)throw error;
+          closeModal();toast('Grades and feedback saved.');await renderPage();break;
+        }
         case'mark-attendance':{
           if(!isLive())throw new Error('Attendance requires a connected teacher account.');
           const courseId=$('#attendance-course-id').value,date=$('#attendance-date').value,role=await getSchoolRole();
