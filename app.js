@@ -2066,22 +2066,29 @@
     const {data,error}=await supa.from('classroom_submissions').select('student_id,text,submitted_at,returned_at').eq('assignment_id',assignmentId).order('submitted_at',{ascending:false});
     if(error)throw error;
     const submissions=data||[];
-    let reviews=[];
+    let reviews=[],reviewReady=true;
     if(submissions.length){
       const reviewResult=await supa.from('classroom_submission_reviews').select('student_id,score,feedback,graded_at').eq('assignment_id',assignmentId);
-      if(reviewResult.error)throw new Error('Grading is not ready yet. Apply the 4.6.0 Classroom feedback migration. '+reviewResult.error.message);
-      reviews=reviewResult.data||[];
+      if(reviewResult.error){
+        if(/classroom_submission_reviews|does not exist|schema cache|not found/i.test(reviewResult.error.message||''))reviewReady=false;
+        else throw reviewResult.error;
+      }else reviews=reviewResult.data||[];
     }
     const reviewByStudent=new Map(reviews.map(review=>[review.student_id,review]));
     const cards=submissions.map((item,index)=>{
       const review=reviewByStudent.get(item.student_id)||{};
       const studentName=rosterNames.get(item.student_id)||('Student '+(index+1));
-      return '<article class="assignment-card review-submission-card"><div class="assignment-mark">'+icon('user')+'</div><div class="assignment-copy"><strong>'+esc(studentName)+' · '+esc(String(item.student_id).slice(0,8))+'</strong><p>'+esc(item.text||'No text response was included.')+'</p><div class="assignment-meta"><span>Submitted '+esc(fmtTime(item.submitted_at))+'</span>'+(item.returned_at?'<span class="badge success">RETURNED</span>':'')+'</div><div class="review-fields"><div class="form-field"><label for="review-score-'+esc(item.student_id)+'">Score (out of 100)</label><input class="text-input" id="review-score-'+esc(item.student_id)+'" data-review-score type="number" min="0" max="100" step="0.5" placeholder="Not graded" value="'+(review.score===null||review.score===undefined?'':esc(String(review.score)))+'"></div><div class="form-field"><label for="review-feedback-'+esc(item.student_id)+'">Teacher feedback</label><textarea class="textarea-input" id="review-feedback-'+esc(item.student_id)+'" data-review-feedback rows="2" maxlength="4000" placeholder="Add constructive feedback…">'+esc(review.feedback||'')+'</textarea></div><input type="hidden" data-review-student value="'+esc(item.student_id)+'"></div>'+(review.graded_at?'<div class="tiny muted">Last reviewed '+esc(fmtTime(review.graded_at))+'</div>':'')+'</div></article>';
+      const fields=reviewReady
+        ?'<div class="review-fields"><div class="form-field"><label for="review-score-'+esc(item.student_id)+'">Score (out of 100)</label><input class="text-input" id="review-score-'+esc(item.student_id)+'" data-review-score type="number" min="0" max="100" step="0.5" placeholder="Not graded" value="'+(review.score===null||review.score===undefined?'':esc(String(review.score)))+'"></div><div class="form-field"><label for="review-feedback-'+esc(item.student_id)+'">Teacher feedback</label><textarea class="textarea-input" id="review-feedback-'+esc(item.student_id)+'" data-review-feedback rows="2" maxlength="4000" placeholder="Add constructive feedback…">'+esc(review.feedback||'')+'</textarea></div><input type="hidden" data-review-student value="'+esc(item.student_id)+'"></div>'
+        :'';
+      return '<article class="assignment-card review-submission-card"><div class="assignment-mark">'+icon('user')+'</div><div class="assignment-copy"><strong>'+esc(studentName)+' · '+esc(String(item.student_id).slice(0,8))+'</strong><p>'+esc(item.text||'No text response was included.')+'</p><div class="assignment-meta"><span>Submitted '+esc(fmtTime(item.submitted_at))+'</span>'+(item.returned_at?'<span class="badge success">RETURNED</span>':'')+'</div>'+fields+(review.graded_at?'<div class="tiny muted">Last reviewed '+esc(fmtTime(review.graded_at))+'</div>':'')+'</div></article>';
     }).join('');
-    const body=submissions.length
-      ?'<form id="review-classroom-submissions-form" data-form="review-classroom-submissions" class="form-stack"><input type="hidden" id="review-assignment-id" value="'+esc(assignmentId)+'"><div class="review-submission-list">'+cards+'</div></form>'
-      :'<div class="empty-state compact-empty"><h3>No submissions yet</h3><p>Student responses will appear here when they submit this assignment.</p></div>';
-    const footer=submissions.length
+    const setupNote=reviewReady?'':'<div class="key-warning">Grade and feedback storage is not set up yet. Apply database/lodha-inspiro-4.6.0-classroom-attendance.sql after the existing classroom migrations, then reopen this assignment.</div>';
+    const cardsBody=submissions.length?'<div class="review-submission-list">'+cards+'</div>':'<div class="empty-state compact-empty"><h3>No submissions yet</h3><p>Student responses will appear here when they submit this assignment.</p></div>';
+    const body=reviewReady&&submissions.length
+      ?'<form id="review-classroom-submissions-form" data-form="review-classroom-submissions" class="form-stack"><input type="hidden" id="review-assignment-id" value="'+esc(assignmentId)+'">'+cardsBody+'</form>'
+      :setupNote+cardsBody;
+    const footer=reviewReady&&submissions.length
       ?'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit" form="review-classroom-submissions-form">Save grades and feedback</button>'
       :'<button class="button button-primary" data-action="close-modal">Done</button>';
     modal(assignment.title+' · Submissions',body,{wide:true,footer});
