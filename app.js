@@ -1244,7 +1244,7 @@
     const sourceRows=sources.map((source,index)=>'<div class="ai-source-chip"><span>'+icon('file-text')+' '+esc(source.name)+' <small>'+Number((source.text||'').length).toLocaleString()+' chars</small></span><button type="button" data-action="remove-ai-source" data-index="'+index+'" aria-label="Remove '+esc(source.name)+'">×</button></div>').join('');
     const pendingRows=aiPendingFiles.map(name=>'<span class="ai-pending-chip">'+icon('paperclip')+' '+esc(name)+'</span>').join('');
     root.innerHTML=`<div class="page-wrap">${aiSectionTabs}${pageHeading('Inspiro AI','A learning assistant that can work with your uploaded study material.',`<button class="button button-secondary" data-action="clear-ai-chat">${icon('trash')} Clear chat</button><button class="button button-primary" data-action="open-ai-key">${icon('key')} Configure AI</button>`)}
-      <div class="ai-layout"><section class="panel ai-chat-panel"><div class="ai-chat-header"><div class="ai-chat-title"><div class="ai-orb">${icon('sparkles')}</div><div><strong>Inspiro AI</strong><span>${prefs.groqKey?'Groq connected · '+esc(CONFIG.groqModel):'Waiting for your AI provider key'}</span></div></div><span class="badge ${hasAnyAIKey()?'success':'warning'}"><span class="dot"></span>${hasAnyAIKey()?'READY':'SETUP REQUIRED'}</span></div>
+      <div class="ai-layout"><section class="panel ai-chat-panel"><div class="ai-chat-header"><div class="ai-chat-title"><div class="ai-orb">${icon('sparkles')}</div><div><strong>Inspiro AI</strong><span>${prefs.aiProvider==='gemini'&&prefs.geminiKey?'Gemini connected':prefs.groqKey?'Groq connected · '+esc(CONFIG.groqModel):'Waiting for your AI provider key'}</span></div></div><span class="badge ${hasAnyAIKey()?'success':'warning'}"><span class="dot"></span>${hasAnyAIKey()?'READY':'SETUP REQUIRED'}</span></div>
         <div class="ai-chat-messages" id="ai-messages">${messages.map(renderAiMessage).join('')}</div>
         <div class="ai-composer"><div class="composer-box"><div class="ai-pending-files" id="ai-pending-files">${pendingRows}</div><textarea id="ai-input" placeholder="Ask about your studies or the material you added…" rows="2"></textarea><div class="composer-toolbar"><span class="composer-hint">Enter to send · Ctrl + Enter for a new line</span><div class="composer-tools"><input id="ai-file-input" type="file" multiple hidden accept=".txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx"><button class="icon-button" data-action="choose-ai-files" title="Add study material">${icon('paperclip')}</button><button class="icon-button" data-action="open-ai-key" title="AI settings">${icon('settings')}</button><button class="button button-primary button-small" id="ai-send" data-action="send-ai">${icon('send')} Send</button></div></div></div><div class="tiny muted" style="margin:7px 2px 0">Uploaded text stays in this browser until removed. Sending a prompt shares the study context with your selected AI provider.</div></div>
       </section><aside class="ai-side-panel"><section class="panel"><div class="panel-header"><div><div class="panel-title">Try asking</div><div class="panel-subtitle">A few useful starting points</div></div></div><div class="panel-body" style="display:grid;gap:8px">${[['Explain a difficult topic','Make a concept simple and clear.'],['Build a revision plan','Organise my study time.'],['Quiz me','Create a short practice quiz.'],['Brainstorm a project','Help me plan a useful project.']].map(([t,s])=>`<button class="suggestion" data-action="use-ai-prompt" data-prompt="${esc(t)}">${esc(t)}<span>${esc(s)}</span></button>`).join('')}</div></section>
@@ -2037,7 +2037,7 @@
   async function openAttendanceModal(courseId){
     if(!isLive())throw new Error('Attendance requires a connected teacher account.');
     const role=await getSchoolRole();
-    if(!['teacher','admin'].includes(role))throw new Error('Only the class teacher or school administrator can mark attendance.');
+    if(!['teacher','coordinator','admin'].includes(role))throw new Error('Only the class teacher or school administrator can mark attendance.');
     const {data:course,error:courseError}=await supa.from('classroom_courses').select('id,name,teacher_id').eq('id',courseId).single();
     if(courseError)throw courseError;
     if(role!=='admin'&&course.teacher_id!==userId())throw new Error('You can only mark attendance for your own class.');
@@ -2050,7 +2050,7 @@
     const existing=new Map((existingResult.data||[]).map(row=>[row.student_id,row.status]));
     const options=selected=>['present','absent','late','excused'].map(value=>'<option value="'+value+'" '+(selected===value?'selected':'')+'>'+value[0].toUpperCase()+value.slice(1)+'</option>').join('');
     const rows=roster.map(student=>'<label class="attendance-row"><span><strong>'+esc(student.display_name||'Student')+'</strong><small>'+esc(String(student.student_id||'').slice(0,8))+'</small></span><select class="select-input" name="attendance-'+esc(student.student_id)+'">'+options(existing.get(student.student_id)||'present')+'</select></label>').join('');
-    modal('Mark attendance · '+course.name,'<form id="mark-attendance-form" data-form="mark-attendance" class="form-stack"><input type="hidden" id="attendance-course-id" value="'+esc(courseId)+'"><div class="form-field"><label for="attendance-date">Attendance date</label><input id="attendance-date" class="text-input" type="date" value="'+dateValue+'" required></div><div class="attendance-list">'+(rows||'<p class="muted">No enrolled students were returned for this class.</p>')+'</div></form>',{wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit" form="mark-attendance-form" '+(roster.length?'':'disabled')+'>Save attendance</button>'});
+    modal('Mark attendance · '+course.name,'<form id="mark-attendance-form" data-form="mark-attendance" class="form-stack"><input type="hidden" id="attendance-course-id" value="'+esc(courseId)+'"><div class="form-field"><label for="attendance-date">Attendance date</label><input id="attendance-date" class="text-input" type="date" value="'+dateValue+'" readonly required></div><div class="attendance-list">'+(rows||'<p class="muted">No enrolled students were returned for this class.</p>')+'</div></form>',{wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit" form="mark-attendance-form" '+(roster.length?'':'disabled')+'>Save attendance</button>'});
   }
   async function openClassroomSubmissionsModal(assignmentId){
     const role=await getSchoolRole();
@@ -2256,7 +2256,7 @@
           const courseId=$('#attendance-course-id').value,date=$('#attendance-date').value,role=await getSchoolRole();
           if(!courseId||!date)throw new Error('Choose an attendance date.');
           const {data:course,error:courseError}=await supa.from('classroom_courses').select('id,teacher_id').eq('id',courseId).single();if(courseError)throw courseError;
-          if(!['teacher','admin'].includes(role)||(role!=='admin'&&course.teacher_id!==userId()))throw new Error('You are not allowed to mark this class attendance.');
+          if(!['teacher','coordinator','admin'].includes(role)||(role!=='admin'&&course.teacher_id!==userId()))throw new Error('You are not allowed to mark this class attendance.');
           const rosterResult=await supa.rpc('get_classroom_roster',{p_course_id:courseId});if(rosterResult.error)throw rosterResult.error;
           const rows=(rosterResult.data||[]).map(student=>({course_id:courseId,student_id:student.student_id,attendance_date:date,status:form.querySelector('[name="attendance-'+student.student_id+'"]')?.value||'present',marked_by:userId()}));
           if(!rows.length)throw new Error('There are no enrolled students to mark.');
@@ -2328,7 +2328,7 @@
     }
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
-    if(event.target.id==='ai-file-input')await handleAiFileSelection(event.target);
+    if(event.target.id==='ai-file-input'){try{await handleAiFileSelection(event.target);}catch(error){toast(error.message||'Could not add study files.','error');}}
     if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
     if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
   }
