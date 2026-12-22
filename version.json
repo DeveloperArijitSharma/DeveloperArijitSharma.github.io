@@ -2,7 +2,6 @@
   "name": "Lodha Inspiro Web",
   "version": "4.7.0",
   "source": "Lodha-Inspiro Web",
-  "sourceBranch": "main",
   "githubBranch": "release/5.0-prep-4.3-to-4.7",
   "releaseDate": "2026-12-22",
   "releaseNotes": [
@@ -12,5 +11,7 @@
     "4.6.0: added teacher/admin classroom attendance with a separate Supabase RLS migration",
     "4.6.0: added teacher/admin attendance plus private assignment grades and student feedback",
     "Preserved the existing web application navigation, visual system and page layout"
-  ]
+  ],
+  "baseBranch": "main",
+  "releaseBranch": "release/5.0-prep-4.3-to-4.7"
 }
