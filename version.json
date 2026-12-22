@@ -1,14 +1,17 @@
 {
   "name": "Lodha Inspiro Web",
-  "version": "3.4.0",
-  "source": "Lodha-Inspiro-Source-Code",
-  "sourceBranch": "main",
-  "githubBranch": "main",
-  "releaseDate": "2026-12-21",
+  "version": "4.7.0",
+  "source": "Lodha-Inspiro Web",
+  "githubBranch": "release/5.0-prep-4.3-to-4.7",
+  "releaseDate": "2026-12-22",
   "releaseNotes": [
-    "School roles enforced by database policies and private authorization helpers",
-    "Consolidated row-level security policies for school, classroom, parent and call features",
-    "Pinned search paths on file manager trigger routines",
-    "Documented ordered v3.3 and v3.4 database migration path"
-  ]
+    "4.3.0: aligned release metadata and service-worker cache with the existing 4.2.0 application",
+    "4.4.0: added a secure hosted Electron desktop wrapper with external-browser OAuth deep-link handling",
+    "4.5.0: expanded the existing Inspiro AI composer for PDF, DOCX, PPTX, text and image study sources",
+    "4.6.0: added teacher/admin classroom attendance with a separate Supabase RLS migration",
+    "4.6.0: added teacher/admin attendance plus private assignment grades and student feedback",
+    "Preserved the existing web application navigation, visual system and page layout"
+  ],
+  "baseBranch": "main",
+  "releaseBranch": "release/5.0-prep-4.3-to-4.7"
 }

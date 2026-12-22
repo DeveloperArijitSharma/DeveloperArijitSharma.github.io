@@ -1,0 +1,26 @@
+name: Verify Lodha Inspiro
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check application JavaScript syntax
+        run: node --check app.js
+      - name: Check Electron main and preload syntax
+        run: node --check electron/main.cjs && node --check electron/preload.cjs
+      - name: Run release contract tests
+        run: node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs

@@ -1,0 +1,68 @@
+{
+  "name": "lodha-inspiro-desktop",
+  "version": "4.7.0",
+  "description": "Hosted desktop shell for Lodha Inspiro",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "desktop:win": "electron-builder --win nsis portable --x64",
+    "desktop:win-arm64": "electron-builder --win nsis --arm64",
+    "desktop:mac": "electron-builder --mac dmg --universal",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.lodhainspiro.desktop",
+    "productName": "Lodha Inspiro",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json",
+      "DESKTOP_BUILD.md"
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-windows-${arch}-portable.${ext}"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+  }
+}
