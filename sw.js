@@ -29,7 +29,9 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET')return;
   const url=new URL(request.url);
-  if(url.origin!==self.location.origin||isSupabaseApi(url))return;
+  const sameOrigin=url.origin===self.location.origin;
+  const supabaseSdk=url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/@supabase/supabase-js@2');
+  if((!sameOrigin&&!supabaseSdk)||isSupabaseApi(url))return;
   const isNavigation=request.mode==='navigate';
   const isStatic=request.destination==='script'||request.destination==='style'||request.destination==='font'||request.destination==='image'||STATIC_ASSET.test(url.pathname);
   if(!isNavigation&&!isStatic)return;
