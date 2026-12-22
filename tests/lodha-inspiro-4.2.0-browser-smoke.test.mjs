@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
-test('Lodha Inspiro 4.2.0 demo workspace browser smoke test', async () => {
+test('Lodha Inspiro 4.7.0 demo workspace browser smoke test', async () => {
   const port = 4173;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
@@ -80,7 +80,7 @@ test('Lodha Inspiro 4.2.0 demo workspace browser smoke test', async () => {
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('#page-content .page-heading h1')?.textContent === 'Overview');
 
-    assert.equal(await page.locator('#environment-tag').innerText(), 'v4.2.0');
+    assert.equal(await page.locator('#environment-tag').innerText(), 'v4.7.0');
 
     const pages = [
       ['overview', 'Overview'],
