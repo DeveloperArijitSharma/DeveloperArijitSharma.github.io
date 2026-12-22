@@ -7,4 +7,4 @@
 - Students can read only their own review; the class teacher and school admin can create/update review records through row-level policies.
 - Added the migration to the in-app SQL download bundle.
 
-Before using live attendance, apply database/lodha-inspiro-4.6.0-classroom-attendance.sql after the base classroom schema and v3.3 private-helper migration. The code being committed does not apply SQL to the hosted Supabase project.
+Before using live attendance, apply database/lodha-inspiro-4.6.0-classroom-attendance.sql after the base classroom schema, v3.3 private-helper migration, and `database/lodha-inspiro-4.1.0-classrooms-mail.sql`. The code being committed does not apply SQL to the hosted Supabase project.
