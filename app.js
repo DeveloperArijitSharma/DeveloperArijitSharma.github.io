@@ -466,8 +466,9 @@
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
     const effectiveType=String(connection?.effectiveType||'').toLowerCase();
     const cores=Number(navigator.hardwareConcurrency||0),memory=Number(navigator.deviceMemory||0);
+    const slowNetwork=['slow-2g','2g','3g'].includes(effectiveType)||(Number(connection?.rtt||0)>=400)||(Number(connection?.downlink||0)>0&&Number(connection.downlink)<1.5);
     const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
-    performanceLite=!!(connection?.saveData||['slow-2g','2g'].includes(effectiveType)||(cores>0&&cores<=4)||(memory>0&&memory<=4)||reducedMotion);
+    performanceLite=!!(connection?.saveData||slowNetwork||(cores>0&&cores<=4)||(memory>0&&memory<=4)||reducedMotion);
     document.body.classList.toggle('performance-lite',performanceLite);
     document.body.classList.toggle('liquid-cursor-off',performanceLite||prefs.liquidCursor===false);
   }
