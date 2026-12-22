@@ -44,8 +44,9 @@ test('attendance migration and client hooks are present', async () => {
   assert.match(sql, /private\.is_school_admin/);
   assert.match(sql, /classroom_enrollments/);
   assert.match(app, /classroom_submission_reviews/);
-  assert.match(app, /data-form=\\?['\"]review-classroom-submissions/);
-  assert.match(sql, /create table if not exists public\\.classroom_submission_reviews/i);
+  assert.ok(app.includes('data-form="review-classroom-submissions"'));
+  assert.ok(app.includes('classroom_submission_reviews'));
+  assert.ok(sql.includes('create table if not exists public.classroom_submission_reviews'));
   assert.match(sql, /Students read their own classroom feedback/);
 });
 
