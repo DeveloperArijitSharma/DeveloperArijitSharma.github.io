@@ -110,6 +110,7 @@ app.on('second-instance', (_event, argv) => {
   }
 });
 
+if (hasSingleInstanceLock) {
 app.whenReady().then(() => {
   registerProtocolClient();
   app.setAppUserModelId('com.lodhainspiro.desktop');
@@ -126,5 +127,6 @@ app.whenReady().then(() => {
   if (initialCallback) forwardAuthCallback(initialCallback);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+}
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
