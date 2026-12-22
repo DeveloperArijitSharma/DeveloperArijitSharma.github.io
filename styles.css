@@ -1025,3 +1025,20 @@ input[type="checkbox"],input[type="radio"]{
   .attendance-row{align-items:flex-start}
   .attendance-row .select-input{min-width:100px}
 }
+
+
+/* Classroom grading and feedback, using the established panel and form tokens. */
+.review-submission-list{display:grid;gap:12px}
+.review-submission-card{align-items:flex-start}
+.review-fields{display:grid;grid-template-columns:minmax(120px,.42fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.review-fields .form-field{min-width:0}
+.review-fields .text-input{max-width:100%}
+.review-fields .textarea-input{min-height:66px}
+.review-feedback{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);display:grid;gap:8px}
+.review-feedback-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.review-feedback p{margin:0;color:var(--text-2);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.review-feedback small{color:var(--text-3);font-size:10px}
+@media(max-width:620px){
+  .review-fields{grid-template-columns:minmax(0,1fr)}
+  .review-feedback-head{align-items:flex-start;flex-wrap:wrap}
+}
