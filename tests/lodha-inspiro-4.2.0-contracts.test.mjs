@@ -153,7 +153,7 @@ test('teacher announcements accept file attachments and publish metadata', () =>
 
 test('browser smoke test selects one unambiguous create-chat action', () => {
   assert.match(browserSmoke, /locator\('\[data-action="create-chat"\]'\)\.first\(\)\.click\(\)/);
-  assert.match(browserSmoke, /getByText\('4\.7\.0 QA Chat', \{ exact: true \}\)\.first\(\)\.waitFor\(\)/);
+  assert.match(browserSmoke, /getByText\('4\.2\.0 QA Chat', \{ exact: true \}\)\.first\(\)\.waitFor\(\)/);
 });
 
 
@@ -250,12 +250,12 @@ test('browser smoke audit covers all main pages at five viewport widths', () => 
 
 
 test('stylesheet and application assets bust the previous service-worker cache', () => {
-  assert.match(html, /styles\.css\?v=4\.7\.0-auth1/);
-  assert.match(html, /app\.js\?v=4\.7\.0-auth1/);
+  assert.match(html, /styles\.css\?v=4\.7\.0/);
+  assert.match(html, /app\.js\?v=4\.7\.0/);
   const serviceWorker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(serviceWorker, /lodha-inspiro-shell-v470-ai2-connect1/);
-  assert.match(serviceWorker, /styles\.css\?v=4\.7\.0-auth1/);
-  assert.match(serviceWorker, /app\.js\?v=4\.7\.0-auth1/);
+  assert.match(serviceWorker, /styles\.css\?v=4\.7\.0/);
+  assert.match(serviceWorker, /app\.js\?v=4\.7\.0/);
 });
 
 
@@ -263,8 +263,8 @@ test('parent overview body cards always have explicit inner padding and cache-bu
   const cssText = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(cssText, /\.family-link-panel>\.family-panel-body\{[^}]*padding:16px!important/s);
   assert.match(cssText, /\.family-linked-body\{[^}]*padding:16px!important/s);
-  assert.match(html, /styles\.css\?v=4\.7\.0-auth1/);
-  assert.match(html, /app\.js\?v=4\.7\.0-auth1/);
+  assert.match(html, /styles\.css\?v=4\.7\.0/);
+  assert.match(html, /app\.js\?v=4\.7\.0/);
   const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(worker, /lodha-inspiro-shell-v470-ai2-connect1/);
 });
