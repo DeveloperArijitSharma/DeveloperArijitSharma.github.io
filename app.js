@@ -1265,18 +1265,24 @@
   }
 
   async function renderOverview(root){
-    const [notebooks,files,chats]=await Promise.all([
-      countRows('notebooks',local.notebooks.length),
-      countRows('file_manager_files',local.files.length),
-      countRows('chats',local.chats.length)
-    ]);
+    let notebooks=local.notebooks.length,files=local.files.length,chats=local.chats.length;
     let reminders=local.reminders||[],tests=local.mockTests||[],alarms=local.alarms||[],mail=local.mailMessages||[],notices=local.announcements||[];
     if(isLive()){
-      const results=await Promise.allSettled([
-        fetchReminders(),loadMockTests(),loadAlarms(),
-        supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100),
-        supa.from('school_announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(4)
+      // Start all overview reads together. Previously the three counts completed
+      // before the five dashboard reads even began, adding a full network round-trip.
+      const [counts,results]=await Promise.all([
+        Promise.all([
+          countRows('notebooks',local.notebooks.length),
+          countRows('file_manager_files',local.files.length),
+          countRows('chats',local.chats.length)
+        ]),
+        Promise.allSettled([
+          fetchReminders(),loadMockTests(),loadAlarms(),
+          supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100),
+          supa.from('school_announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(4)
+        ])
       ]);
+      [notebooks,files,chats]=counts;
       if(results[0].status==='fulfilled')reminders=results[0].value;
       if(results[1].status==='fulfilled')tests=results[1].value;
       if(results[2].status==='fulfilled')alarms=results[2].value;
