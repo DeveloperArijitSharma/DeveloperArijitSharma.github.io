@@ -12,10 +12,10 @@ test('release metadata and visible version agree', async () => {
   const html = await read('index.html');
   const sw = await read('sw.js');
   const meta = JSON.parse(await read('version.json'));
-  assert.equal(meta.version, '4.7.0');
-  assert.match(app, /APP_VERSION\s*=\s*'4\.7\.0'/);
-  assert.match(html, /Student Workspace · v4\.7\.0/);
-  assert.match(sw, /lodha-inspiro-shell-v470/);
+  assert.equal(meta.version, '5.0.0');
+  assert.match(app, /APP_VERSION\s*=\s*'5\.0\.0'/);
+  assert.match(html, /Student Workspace · v5\.0\.0/);
+  assert.match(sw, /lodha-inspiro-shell-v500/);
 });
 
 test('existing navigation remains present', async () => {
@@ -69,4 +69,66 @@ test('Electron renderer security and OAuth protocol are configured', async () =>
   assert.match(main, /lodhainspiro/);
   assert.match(preload, /contextBridge\.exposeInMainWorld/);
   assert.equal(pkg.devDependencies.electron, '45.8.2');
+});
+
+
+test('Supabase client is deferred until a cloud session or sign-in is needed', async () => {
+  const html = await read('index.html');
+  const app = await read('app.js');
+  assert.doesNotMatch(html, /cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/);
+  assert.match(app, /function loadSupabaseSdk\(/);
+  assert.match(app, /async function ensureSupabase\(/);
+  assert.match(app, /authBootstrapComplete/);
+  assert.match(app, /event==='INITIAL_SESSION'/);
+});
+
+test('static service worker delivery is cache-first without repeat background downloads', async () => {
+  const sw = await read('sw.js');
+  assert.match(sw, /lodha-inspiro-shell-v500/);
+  assert.match(sw, /if\(cached\)return cached/);
+  assert.doesNotMatch(sw, /const update=fetch\(request\)/);
+});
+
+test('low-power mode reduces decorative rendering and network polling', async () => {
+  const app = await read('app.js');
+  const css = await read('styles.css');
+  assert.match(app, /function applyPerformanceMode\(/);
+  assert.match(app, /performanceLite/);
+  assert.match(app, /\['slow-2g','2g','3g'\]/);
+  assert.match(app, /connection\?\.rtt/);
+  assert.match(app, /setInterval\(\(\)=>\{if\(!document\.hidden\)checkDueAlarms\(\);\},60000\)/);
+  assert.match(app, /setInterval\(\(\)=>\{if\(!document\.hidden\)checkDueReminders\(\);\},60000\)/);
+  assert.match(css, /body\.performance-lite \.liquid-cursor/);
+  assert.match(css, /body\.performance-lite \.auth-card/);
+});
+
+test('short-lived read caching is user-scoped, bounded and invalidated after writes', async () => {
+  const app = await read('app.js');
+  assert.match(app, /const API_READ_CACHE_TTL_MS = 12000/);
+  assert.match(app, /const API_READ_CACHE_LIMIT = 24/);
+  assert.match(app, /offlineScope\(\)\+method\+'\|'\+requestUrl/);
+  assert.match(app, /clearApiReadCache\(\)/);
+  assert.match(app, /void offlineDbPut\('responses',cacheKey/);
+});
+
+
+test('cached cloud sign-in can still attempt session restoration while offline', async () => {
+  const app = await read('app.js');
+  const sw = await read('sw.js');
+  assert.match(app, /if\(hasStoredCloudSession\(\)\)\{/);
+  assert.match(sw, /supabaseSdk=url\.hostname==='cdn\.jsdelivr\.net'/);
+  assert.match(sw, /if\(cached\)return cached/);
+});
+
+
+test('Overview avoids count-only cloud requests for quick-launch tiles', async () => {
+  const app = await read('app.js');
+  const start = app.indexOf('async function renderOverview(root)');
+  const end = app.indexOf('function renderAiPage(root)', start);
+  assert.ok(start >= 0 && end > start);
+  const overview = app.slice(start, end);
+  assert.doesNotMatch(overview, /countRows/);
+  assert.match(overview, /notebookSummary/);
+  assert.match(overview, /fileSummary/);
+  assert.match(overview, /chatSummary/);
 });

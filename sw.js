@@ -1,18 +1,20 @@
-const CACHE_NAME='lodha-inspiro-shell-v470-ai2-connect1';
+const CACHE_NAME='lodha-inspiro-shell-v500-perf1';
 const APP_SHELL=[
   './',
   './index.html',
-  './styles.css?v=4.7.0',
-  './app.js?v=4.7.0',
+  './styles.css?v=5.0.0',
+  './app.js?v=5.0.0',
   './config.js',
   './manifest.webmanifest',
   './assets/brand/supabase-logo.svg',
   './assets/brand/inspiro-pwa.svg'
 ];
+const STATIC_ASSET=/\.(?:css|js|mjs|woff2?|ttf|otf|svg|png|jpe?g|webp|ico)$/i;
+const isSupabaseApi=url=>url.pathname.includes('/rest/v1/')||url.pathname.includes('/storage/v1/')||url.pathname.includes('/auth/v1/');
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
+    await Promise.allSettled(APP_SHELL.map(asset=>cache.add(asset)));
     await self.skipWaiting();
   })());
 });
@@ -27,29 +29,27 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET')return;
   const url=new URL(request.url);
-  if(url.origin===self.location.origin&&(url.pathname.includes('/rest/v1/')||url.pathname.includes('/storage/v1/')||url.pathname.includes('/auth/v1/')))return;
-  const cacheable=url.origin===self.location.origin||url.hostname==='cdn.jsdelivr.net';
-  if(!cacheable)return;
-  if(request.mode==='navigate'){
-    event.respondWith((async()=>{
-      try{
-        const response=await fetch(request);
-        if(response.ok){const cache=await caches.open(CACHE_NAME);cache.put('./index.html',response.clone());}
-        return response;
-      }catch{
-        return (await caches.match('./index.html'))||(await caches.match('./'));
-      }
-    })());
-    return;
-  }
+  const sameOrigin=url.origin===self.location.origin;
+  const supabaseSdk=url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/@supabase/supabase-js@2');
+  if((!sameOrigin&&!supabaseSdk)||isSupabaseApi(url))return;
+  const isNavigation=request.mode==='navigate';
+  const isStatic=request.destination==='script'||request.destination==='style'||request.destination==='font'||request.destination==='image'||STATIC_ASSET.test(url.pathname);
+  if(!isNavigation&&!isStatic)return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    const cached=await cache.match(request);
-    const update=fetch(request).then(response=>{
-      if(response.ok||response.type==='opaque')cache.put(request,response.clone());
+    const key=isNavigation?'./index.html':request;
+    const cached=await cache.match(key);
+    if(cached)return cached;
+    try{
+      const response=await fetch(request);
+      if(response&&response.ok)await cache.put(key,response.clone());
       return response;
-    }).catch(()=>null);
-    if(cached){event.waitUntil(update);return cached;}
-    return (await update)||new Response('',{status:504,statusText:'Offline resource unavailable'});
+    }catch(error){
+      if(isNavigation){
+        const fallback=await cache.match('./');
+        if(fallback)return fallback;
+      }
+      return new Response('',{status:504,statusText:'Offline resource unavailable'});
+    }
   })());
 });

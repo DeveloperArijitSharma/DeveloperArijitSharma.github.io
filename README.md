@@ -167,3 +167,16 @@ See DESKTOP_BUILD.md. Windows x64/ARM64 and macOS universal DMG GitHub Actions b
 - The Electron wrapper is hosted-mode: the Windows/macOS app requires a network connection to load the existing site. Offline caching remains a web/PWA capability; AI calls still require internet and a configured AI key.
 - Code signing/notarisation are not configured. Public distribution may show operating-system trust warnings until signing credentials are configured.
 - Build artifacts are produced by GitHub Actions; no Windows EXE or macOS DMG is claimed until those jobs complete successfully.
+
+
+## 5.0.0 performance and low-network behavior
+
+Lodha Inspiro 5.0.0 is tuned to reduce avoidable work on slower connections and lower-powered phones and computers:
+
+- The Supabase JavaScript client is loaded only when a saved cloud session needs restoring or when the user chooses email/password or Google sign-in. Demo mode can open without downloading that SDK.
+- The service worker uses cache-first delivery for the application shell and static same-origin assets. A resource already in cache is returned without an automatic background re-download.
+- Small Supabase GET/HEAD responses are briefly cached in memory per signed-in user to avoid duplicate reads while navigating. Successful changes invalidate that cache. Browser-side IndexedDB snapshots remain available for supported offline reads.
+- Devices reporting Save-Data, a 2G/slow-2G connection, limited CPU/memory, or reduced-motion preference automatically disable the decorative cursor glow, costly blur/shadow layers and nonessential UI transitions.
+- Background reminder/alarm checks are less frequent and pause while the tab is hidden.
+
+**Connectivity boundary:** signing in, cloud database/storage reads that are not already cached, realtime messaging and AI provider requests still require a working internet connection. Offline queueing only applies to the supported existing REST/storage mutations; RPC calls and signed storage URLs are not queued. Demo workspace data remains local to the browser. Performance can vary with the device, browser, school network and Supabase response time; the release does not claim a measured FPS or latency guarantee.

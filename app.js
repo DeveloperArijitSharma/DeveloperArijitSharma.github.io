@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '4.7.0';
+  const APP_VERSION = '5.0.0';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -132,6 +132,15 @@
   let settingsTab = 'profile';
   let pageCache = {};
   let busy = false;
+  let shellOpening = false;
+  let shellReady = false;
+  let activeShellUserId = null;
+  let authBootstrapComplete = false;
+  let supabaseSdkPromise = null;
+  let performanceLite = false;
+  const API_READ_CACHE_TTL_MS = 12000;
+  const API_READ_CACHE_LIMIT = 24;
+  const apiReadCache = new Map();
   const FILE_QUOTA_BYTES = 100 * 1024 * 1024;
   const AI_STUDY_CONTEXT_LIMIT = 42000;
   local.aiStudySources = Array.isArray(local.aiStudySources) ? local.aiStudySources : [];
@@ -166,12 +175,20 @@
     $('#connection-action').textContent='Profile';
   }
   async function showShell(){
-    $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');schoolRole='student';
-    if(isLive()){try{await getSchoolRole();}catch(error){console.warn('School role lookup:',error);schoolRole='student';}}
-    if(schoolRole!=='admin'&&currentPage==='admin')currentPage='overview';
-    updateUserChrome();updateWorkspaceNavigation();await renderPage();
+    const requestedUserId=session?.user?.id||null;
+    if(shellOpening)return;
+    if(shellReady&&activeShellUserId===requestedUserId&&!$('#app-shell').classList.contains('hidden'))return;
+    shellOpening=true;
+    try{
+      $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');schoolRole='student';
+      if(isLive()){try{await getSchoolRole();}catch(error){console.warn('School role lookup:',error);schoolRole='student';}}
+      if(schoolRole!=='admin'&&currentPage==='admin')currentPage='overview';
+      updateUserChrome();updateWorkspaceNavigation();await renderPage();
+      activeShellUserId=requestedUserId;shellReady=true;
+    }finally{shellOpening=false;}
   }
   function showAuth(){
+    shellReady=false;activeShellUserId=null;
     schoolRole='student';document.body.classList.remove('admin-mode');
     $('#app-shell').classList.add('hidden');
     $('#auth-screen').classList.remove('hidden');
@@ -228,7 +245,9 @@
       request.onsuccess=()=>resolve(request.result||[]);request.onerror=()=>reject(request.error);
     });
   }
+  function clearApiReadCache(){apiReadCache.clear();}
   async function clearOfflineResponseCache(){
+    clearApiReadCache();
     const db=await openOfflineDb();if(!db)return;
     const scope=(session?.user?.id||'anonymous')+'|';
     return new Promise((resolve,reject)=>{
@@ -300,6 +319,12 @@
     const url=new URL(requestUrl),storageSign=url.pathname.includes('/storage/v1/object/sign/');
     if(method==='GET'||method==='HEAD'){
       const cacheKey=offlineScope()+method+'|'+requestUrl;
+      const memoryCached=apiReadCache.get(cacheKey);
+      if(memoryCached&&memoryCached.expiresAt>Date.now()){
+        apiReadCache.delete(cacheKey);apiReadCache.set(cacheKey,memoryCached);
+        return new Response(method==='HEAD'?null:memoryCached.body,{status:memoryCached.status||200,headers:memoryCached.headers||{}});
+      }
+      if(memoryCached)apiReadCache.delete(cacheKey);
       if(!navigator.onLine){
         const cached=await offlineDbGet('responses',cacheKey);
         if(!cached)return new Response(JSON.stringify({message:'This view has not been cached on this device yet. Open it once while online.'}),{status:503,headers:{'Content-Type':'application/json'}});
@@ -309,10 +334,21 @@
       }
       try{
         const response=await nativeFetch(input,init);
-        if(response.ok&&!storageSign&&method==='GET'){
-          const cloned=response.clone(),body=await cloned.text(),headers={};
-          cloned.headers.forEach((value,key)=>{if(['content-type','content-range','accept-ranges','cache-control'].includes(key.toLowerCase()))headers[key]=value;});
-          await offlineDbPut('responses',cacheKey,{body,status:response.status,headers,savedAt:Date.now()});
+        if(response.ok&&!storageSign){
+          const headers={};
+          response.headers.forEach((value,key)=>{if(['content-type','content-range','accept-ranges','cache-control'].includes(key.toLowerCase()))headers[key]=value;});
+          const snapshot={status:response.status,headers,body:'',expiresAt:Date.now()+API_READ_CACHE_TTL_MS};
+          if(method==='GET'){
+            void response.clone().text().then(body=>{
+              if(body.length>262144)return;
+              snapshot.body=body;apiReadCache.set(cacheKey,snapshot);
+              while(apiReadCache.size>API_READ_CACHE_LIMIT)apiReadCache.delete(apiReadCache.keys().next().value);
+              void offlineDbPut('responses',cacheKey,{body,status:response.status,headers,savedAt:Date.now()}).catch(()=>{});
+            }).catch(()=>{});
+          }else{
+            apiReadCache.set(cacheKey,snapshot);
+            while(apiReadCache.size>API_READ_CACHE_LIMIT)apiReadCache.delete(apiReadCache.keys().next().value);
+          }
         }
         return response;
       }catch(error){
@@ -337,6 +373,7 @@
     ['content-type','prefer','accept','accept-profile','content-profile','range','x-upsert','cache-control','apikey'].forEach(name=>{const value=headers.get(name);if(value)allowedHeaders[name]=value;});
     const queueItem={id:uid(),userId:session?.user?.id||'',url:requestUrl,method,body,headers:allowedHeaders,createdAt:Date.now()};
     await offlineDbPut('queue',queueItem.id,queueItem);
+    clearApiReadCache();
     const prefer=headers.get('Prefer')||'';
     let responseBody='',status=method==='POST'?201:204;
     if(method==='POST'&&url.pathname.startsWith('/rest/v1/')&&prefer.includes('return=representation')){
@@ -373,6 +410,7 @@
   }
   function registerOfflineSupport(){
     updateOfflineStatus();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateOfflineStatus();checkDueReminders();checkDueAlarms();}});
     window.addEventListener('offline',updateOfflineStatus);
     window.addEventListener('online',async()=>{
       updateOfflineStatus();
@@ -381,6 +419,27 @@
     });
     if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(error=>console.warn('Offline app shell could not be registered:',error));
   }
+  function loadSupabaseSdk(){
+    if(window.supabase?.createClient)return Promise.resolve(true);
+    if(supabaseSdkPromise)return supabaseSdkPromise;
+    supabaseSdkPromise=new Promise(resolve=>{
+      const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';script.async=true;script.crossOrigin='anonymous';
+      script.onload=()=>{const ready=!!window.supabase?.createClient;if(!ready)supabaseSdkPromise=null;resolve(ready);};
+      script.onerror=()=>{supabaseSdkPromise=null;resolve(false);};document.head.append(script);
+    });
+    return supabaseSdkPromise;
+  }
+  async function ensureSupabase(){
+    if(supa)return supa;
+    const available=await loadSupabaseSdk();
+    if(!available)throw new Error('Cloud sign-in needs the Supabase client. Check your internet connection and try again.');
+    if(!initSupabase())throw new Error('The cloud connection could not be initialised. Please retry.');
+    return supa;
+  }
+  function hasStoredCloudSession(){
+    try{const ref=new URL(prefs.supabaseUrl||CONFIG.supabaseUrl||'').hostname.split('.')[0];return Object.keys(localStorage).some(key=>key.endsWith('-auth-token')&&(!ref||key.includes(ref)));}
+    catch{return false;}
+  }
   function initSupabase(){
     try{
       const projectUrl=prefs.supabaseUrl||CONFIG.supabaseUrl;
@@ -388,9 +447,14 @@
       if(window.supabase?.createClient && projectUrl && publishableKey){
         supa=window.supabase.createClient(projectUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:offlineFirstFetch}});
         $('#auth-connection-note').textContent='Secure student sign-in is ready.';
-        supa.auth.onAuthStateChange((_event,newSession)=>{
-          if(newSession){session=newSession;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');showShell();}
-          else if(!isDemo){session=null;showAuth();}
+        supa.auth.onAuthStateChange((event,newSession)=>{
+          const previousUserId=session?.user?.id||null,nextUserId=newSession?.user?.id||null;
+          session=newSession||null;clearApiReadCache();
+          if(event==='INITIAL_SESSION'){if(newSession){isDemo=false;localStorage.removeItem('lodha_inspiro_demo');}return;}
+          if(newSession){
+            isDemo=false;localStorage.removeItem('lodha_inspiro_demo');
+            if(authBootstrapComplete&&(previousUserId!==nextUserId||$('#app-shell')?.classList.contains('hidden'))){shellReady=false;void showShell();}
+          }else if(!isDemo&&authBootstrapComplete){session=null;shellReady=false;showAuth();}
         });
         return true;
       }
@@ -398,8 +462,18 @@
       return false;
     }catch(err){console.error(err);$('#auth-connection-note').textContent='Supabase setup could not initialise. You can still explore demo mode.';return false;}
   }
+  function applyPerformanceMode(){
+    const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    const effectiveType=String(connection?.effectiveType||'').toLowerCase();
+    const cores=Number(navigator.hardwareConcurrency||0),memory=Number(navigator.deviceMemory||0);
+    const slowNetwork=['slow-2g','2g','3g'].includes(effectiveType)||(Number(connection?.rtt||0)>=400)||(Number(connection?.downlink||0)>0&&Number(connection.downlink)<1.5);
+    const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+    performanceLite=!!(connection?.saveData||slowNetwork||(cores>0&&cores<=4)||(memory>0&&memory<=4)||reducedMotion);
+    document.body.classList.toggle('performance-lite',performanceLite);
+    document.body.classList.toggle('liquid-cursor-off',performanceLite||prefs.liquidCursor===false);
+  }
   function initLiquidCursor(){
-    const orb=$('#liquid-cursor');if(!orb||!window.matchMedia('(pointer:fine)').matches||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const orb=$('#liquid-cursor');if(performanceLite||!orb||!window.matchMedia('(pointer:fine)').matches||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     let targetX=-400,targetY=-400,currentX=-400,currentY=-400,frame=0,visible=false;
     const tick=()=>{
       currentX+=(targetX-currentX)*.17;currentY+=(targetY-currentY)*.17;
@@ -415,7 +489,10 @@
   }
 
   async function boot(){
-    applyTheme();setAuthMode(false);initLiquidCursor();
+    applyTheme();applyPerformanceMode();setAuthMode(false);initLiquidCursor();
+    const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    connection?.addEventListener?.('change',applyPerformanceMode);
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',applyPerformanceMode);
     $$('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
     $$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.page)));
     $('#auth-switch').addEventListener('click',()=>setAuthMode(!authIsSignup));
@@ -439,30 +516,33 @@
     document.addEventListener('change',handleChanges);
     initSupabase();
     if(window.inspiroDesktop?.onAuthCallback)window.inspiroDesktop.onAuthCallback(handleDesktopAuthCallback);
-    if(supa){
+    const demoSaved=localStorage.getItem('lodha_inspiro_demo')==='1';
+    if(hasStoredCloudSession()){
+      $('#auth-connection-note').textContent='Restoring your secure session…';
       try{
-        const {data,error}=await supa.auth.getSession();
-        if(error)throw error;
-        if(data?.session){
-          session=data.session;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');showShell();
-        }else if(localStorage.getItem('lodha_inspiro_demo')==='1'){
-          isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};showShell();
-        }else showAuth();
+        const ready=await loadSupabaseSdk();
+        if(ready&&initSupabase()){
+          const {data,error}=await supa.auth.getSession();if(error)throw error;
+          if(data?.session){session=data.session;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');await showShell();}
+          else if(demoSaved){isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};await showShell();}
+          else showAuth();
+        }else if(demoSaved){isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};await showShell();}
+        else showAuth();
       }catch(error){
-        console.warn('Session check:',error);
-        $('#auth-connection-note').textContent='Connected to the project endpoint. Sign in to continue.';
-        showAuth();
+        console.warn('Session restore:',error);$('#auth-connection-note').textContent='Secure sign-in could not be restored. Check your connection or use demo mode.';
+        if(demoSaved){isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};await showShell();}else showAuth();
       }
-    }else if(localStorage.getItem('lodha_inspiro_demo')==='1'){
-      isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};showShell();
-    }else showAuth();
+    }else if(demoSaved){isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};await showShell();}
+    else showAuth();
+    authBootstrapComplete=true;
   }
   async function handleAuthSubmit(event){
-    event.preventDefault();if(!supa){toast('Supabase SDK is unavailable. Use demo mode or open the app with an internet connection.', 'error');return;}
+    event.preventDefault();
     const email=$('#auth-email').value.trim(),password=$('#auth-password').value,name=$('#auth-name').value.trim();
     if(!email||!password){toast('Enter your email and password.','error');return;}
     const btn=$('#auth-submit');btn.disabled=true;btn.textContent=authIsSignup?'Creating account…':'Signing in…';
     try{
+      await ensureSupabase();
       if(authIsSignup){
         const {data,error}=await supa.auth.signUp({email,password,options:{data:{username:name||email.split('@')[0]}}});if(error)throw error;
         if(data.session){session=data.session;isDemo=false;showShell();toast('Your account is ready.');}
@@ -535,7 +615,7 @@
 
   async function handleDesktopAuthCallback(rawUrl){
     try{
-      if(!supa)throw new Error('The secure sign-in client is not ready yet.');
+      await ensureSupabase();
       const callback=new URL(rawUrl);
       if(callback.protocol!=='lodhainspiro:'||callback.hostname!=='auth'||callback.pathname!=='/callback')throw new Error('The desktop sign-in callback was not recognised.');
       const authError=callback.searchParams.get('error_description')||callback.searchParams.get('error');
@@ -558,12 +638,12 @@
   }
 
   async function handleGoogleSignIn(){
-    if(!supa){toast('Google sign-in needs the connected Supabase project.','error');return;}
     const button=$('#google-signin');
     if(button?.disabled)return;
     const originalHtml=button?.innerHTML||'Continue with Google';
     if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…';}
     try{
+      await ensureSupabase();
       const projectUrl=prefs.supabaseUrl||CONFIG.supabaseUrl;
       const redirectTo=window.inspiroDesktop?.isDesktop?'lodhainspiro://auth/callback':new URL(window.location.pathname,window.location.origin).toString();
       const {data,error}=await supa.auth.signInWithOAuth({
@@ -631,7 +711,7 @@
     try{const rows=await fetchReminders(),now=Date.now();for(const item of rows){if(item.completed||item.notification_sent||!item.due_at||new Date(item.due_at).getTime()>now)continue;new Notification('Study reminder',{body:item.title,tag:'study-'+item.id});if(isLive())await supa.from('student_reminders').update({notification_sent:true}).eq('id',item.id);else{const localItem=local.reminders.find(x=>x.id===item.id);if(localItem)localItem.notification_sent=true;saveLocal();}}}
     catch(error){console.debug('Reminder check:',error.message);}
   }
-  function startReminderMonitor(){if(window.__inspiroReminderTimer)return;window.__inspiroReminderTimer=window.setInterval(checkDueReminders,30000);}
+  function startReminderMonitor(){if(window.__inspiroReminderTimer)return;window.__inspiroReminderTimer=window.setInterval(()=>{if(!document.hidden)checkDueReminders();},60000);}
   async function loadMockTests(){
     if(!isLive())return local.mockTests||[];
     const {data,error}=await supa.from('ai_mock_tests').select('*').eq('owner_id',userId()).order('created_at',{ascending:false});if(error)throw error;return data||[];
@@ -1129,7 +1209,7 @@
   }
   function startAlarmMonitor(){
     if(window.__inspiroAlarmTimer)return;
-    window.__inspiroAlarmTimer=window.setInterval(checkDueAlarms,10000);
+    window.__inspiroAlarmTimer=window.setInterval(()=>{if(!document.hidden)checkDueAlarms();},60000);
   }
   async function renderAlarms(root){
     let rows=[],problem='';try{rows=await loadAlarms();}catch(error){problem=error.message;}
@@ -1163,11 +1243,6 @@
     modal('Workspace help',`<div class="form-stack"><p class="muted">Lodha Inspiro brings your study tools together in one browser workspace.</p><div class="project-info-list"><div class="project-info-row"><span>Cloud data</span><strong>Supabase Auth + Database + Storage</strong></div><div class="project-info-row"><span>AI provider</span><strong>Groq API (your key required)</strong></div><div class="project-info-row"><span>Offline demo</span><strong>Browser local storage</strong></div></div><p class="tiny muted">The Supabase publishable key is safe to expose in a client app only when database policies protect private rows. Never add a service_role key here.</p></div>`,{footer:`<button class="button button-primary" data-action="close-modal">Got it</button>`});
   }
 
-  async function countRows(table, localCount){
-    if(!isLive())return localCount;
-    try{const {count,error}=await supa.from(table).select('*',{count:'exact',head:true});if(error)throw error;return count??0;}catch{return null;}
-  }
-
   const DASHBOARD_WIDGETS=[
     {key:'reminders',label:'Reminders',description:'Upcoming study tasks'},
     {key:'tests',label:'AI mock tests',description:'Your practice-test progress'},
@@ -1186,13 +1261,13 @@
   }
 
   async function renderOverview(root){
-    const [notebooks,files,chats]=await Promise.all([
-      countRows('notebooks',local.notebooks.length),
-      countRows('file_manager_files',local.files.length),
-      countRows('chats',local.chats.length)
-    ]);
+    const notebookSummary=isLive()?'Open your study spaces':local.notebooks.length+' study spaces';
+    const fileSummary=isLive()?'Browse your saved files':local.files.length+' saved files';
+    const chatSummary=isLive()?'Open your conversations':local.chats.length+' conversations';
     let reminders=local.reminders||[],tests=local.mockTests||[],alarms=local.alarms||[],mail=local.mailMessages||[],notices=local.announcements||[];
     if(isLive()){
+      // Only load data used by dashboard cards. Quick-launch tiles stay available
+      // without separate count-only queries to three additional database tables.
       const results=await Promise.allSettled([
         fetchReminders(),loadMockTests(),loadAlarms(),
         supa.from('school_mail_messages').select('id,read_at').eq('recipient_id',userId()).eq('status','sent').limit(100),
@@ -1226,13 +1301,13 @@
       '</div>'+
       '<section class="overview-launch"><div class="overview-launch-heading"><div><strong>Quick launch</strong><span>Jump directly to a workspace</span></div></div><div class="overview-launch-grid">'+
         '<button class="launch-tile" data-action="navigate-page" data-page="ai-tools"><span>'+icon('wand')+'</span><strong>AI study tools</strong><small>AI, flashcards and mock tests</small></button>'+
-        '<button class="launch-tile" data-action="navigate-page" data-page="messages"><span>'+icon('messages-square')+'</span><strong>Messages</strong><small>Chats and calls</small></button>'+
-        '<button class="launch-tile" data-action="navigate-page" data-page="notebooks"><span>'+icon('book-open')+'</span><strong>Notebooks</strong><small>'+notebooks+' study spaces</small></button>'+
-        '<button class="launch-tile" data-action="navigate-page" data-page="files"><span>'+icon('folder')+'</span><strong>File Manager</strong><small>'+files+' saved files</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="messages"><span>'+icon('messages-square')+'</span><strong>Messages</strong><small>'+chatSummary+'</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="notebooks"><span>'+icon('book-open')+'</span><strong>Notebooks</strong><small>'+notebookSummary+'</small></button>'+
+        '<button class="launch-tile" data-action="navigate-page" data-page="files"><span>'+icon('folder')+'</span><strong>File Manager</strong><small>'+fileSummary+'</small></button>'+
         '<button class="launch-tile" data-action="navigate-page" data-page="mail"><span>'+icon('mail')+'</span><strong>School Mail</strong><small>'+unread+' unread messages</small></button>'+
         '<button class="launch-tile" data-action="navigate-page" data-page="classwork"><span>'+icon('graduation-cap')+'</span><strong>Classwork</strong><small>Assignments and submissions</small></button>'+
       '</div></section>'+
-      '<div class="overview-footer-note"><span>'+icon('activity')+'</span><span>Workspace overview · '+chats+' conversations · '+notices.length+' school notices</span><button class="text-button" data-action="show-shortcuts">Keyboard shortcuts</button></div>'+
+      '<div class="overview-footer-note"><span>'+icon('activity')+'</span><span>Workspace overview · '+notices.length+' school notices</span><button class="text-button" data-action="show-shortcuts">Keyboard shortcuts</button></div>'+
     '</div>';
   }
 
@@ -1907,7 +1982,7 @@
   }
   function subscribeToChat(chatId){
     if(!supa||!isLive())return;unsubscribeFromChat();
-    try{messageChannel=supa.channel(`inspiro-chat-${chatId}`).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:`chat_id=eq.${chatId}`},async()=>{if(currentPage==='messages'&&selectedChat===chatId)await renderPage();}).subscribe();}catch(error){console.warn('Realtime subscription unavailable:',error);}
+    try{messageChannel=supa.channel(`inspiro-chat-${chatId}`).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:`chat_id=eq.${chatId}`},async()=>{if(currentPage==='messages'&&selectedChat===chatId){clearApiReadCache();await renderPage();}}).subscribe();}catch(error){console.warn('Realtime subscription unavailable:',error);}
   }
   function unsubscribeFromChat(){if(messageChannel&&supa){try{supa.removeChannel(messageChannel);}catch{}messageChannel=null;}}
   async function sendChatMessage(chatId,text,replyToId=null){
