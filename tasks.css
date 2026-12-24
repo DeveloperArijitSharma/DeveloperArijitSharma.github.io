@@ -1,0 +1,101 @@
+/* Lodha Inspiro 6.0.0 · Inspiro Tasks */
+.in-tasks-page{max-width:1240px;margin:0 auto;padding:22px;color:var(--text);min-width:0}
+.in-tasks-page button,.in-tasks-page input,.in-tasks-page textarea,.in-tasks-page select{font:inherit}
+.in-tasks-page button{color:inherit;cursor:pointer}
+.in-tasks-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 22px}
+.in-tasks-heading>div:first-child>small,.in-task-modal header small{display:block;color:var(--brand);font:700 10px SourceCodePro,monospace;letter-spacing:.1em;margin-bottom:7px}
+.in-tasks-heading h1{font:750 clamp(24px,3vw,32px)/1.15 Manrope,Inter,sans-serif;letter-spacing:-.8px;margin:0 0 7px}
+.in-tasks-heading p{margin:0;color:var(--muted);font-size:13px}
+.in-tasks-heading>div:last-child{display:flex;gap:8px;flex-wrap:wrap}
+.in-task-primary,.in-task-secondary,.in-task-danger{border:1px solid var(--line-2);border-radius:9px;padding:10px 14px;font-weight:650;font-size:13px;background:var(--panel);transition:background .15s,border-color .15s}
+.in-task-primary{background:var(--brand);border-color:var(--brand);color:#10251b!important}
+.in-task-primary:hover{filter:brightness(1.05)}
+.in-task-secondary:hover{background:var(--panel-hover);border-color:var(--line-2)}
+.in-task-danger{color:var(--red)!important}
+.in-task-alert,.in-task-info,.in-task-undo{border:1px solid var(--line-2);border-radius:9px;padding:10px 13px;margin:0 0 12px;font-size:12px;color:var(--text-2);background:var(--panel)}
+.in-task-alert{border-color:color-mix(in srgb,var(--red) 45%,transparent);color:var(--red)}
+.in-task-undo{display:flex;align-items:center;gap:9px}
+.in-task-undo button{border:0;background:none;color:var(--brand);font-weight:700}
+.in-tasks-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:16px;align-items:start}
+.in-tasks-layout>aside,.in-tasks-content{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:13px}
+.in-tasks-layout>aside{padding:12px;position:sticky;top:12px}
+.in-task-side-label,.in-task-lists-heading{font:700 10px SourceCodePro,monospace;color:var(--muted);letter-spacing:.09em;padding:8px 9px}
+.in-task-sideitem{border:0;border-radius:8px;background:transparent;display:flex;align-items:center;gap:8px;width:100%;min-width:0;text-align:left;padding:9px 10px;font-size:12.5px;color:var(--text-2)!important;margin:1px 0}
+.in-task-sideitem:hover{background:var(--panel-hover)}
+.in-task-sideitem.active{background:color-mix(in srgb,var(--brand) 13%,transparent);color:var(--brand)!important}
+.in-task-sideitem b{margin-left:auto;color:var(--muted);font-size:11px;font-weight:600}
+.in-task-sideitem i{width:9px;height:9px;flex:none;border-radius:50%;background:var(--list-color)}
+.in-task-lists-heading{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.in-task-lists-heading button,.in-task-listrow>button:last-child{border:0;background:transparent;color:var(--muted);padding:5px 8px;border-radius:7px}
+.in-task-listrow{display:flex;align-items:center;gap:2px}
+.in-task-listrow>.in-task-sideitem{flex:1}
+.in-task-listrow>button:last-child:hover,.in-task-lists-heading button:hover{background:var(--panel-hover);color:var(--text)}
+.in-task-new-list{width:100%;margin-top:7px;text-align:left;border:1px dashed var(--line-2)!important;border-radius:8px;background:transparent;padding:8px 10px;color:var(--muted)!important;font-size:12px}
+.in-task-new-list:hover{color:var(--brand)!important;border-color:var(--brand)!important}
+.in-task-muted,.in-task-sync{color:var(--muted);font-size:11px;padding:8px 10px;line-height:1.5}
+.in-task-sync{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.in-tasks-content{padding:17px 18px;min-height:390px}
+.in-tasks-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:13px}
+.in-tasks-toolbar h2{font:700 19px Manrope,Inter,sans-serif;margin:0 0 4px;letter-spacing:-.3px}
+.in-tasks-toolbar p{font-size:11px;color:var(--muted);margin:0}
+.in-tasks-controls,.in-tasks-toolbar>div:last-child{display:flex;gap:7px;min-width:0}
+.in-tasks-page input:not([type=checkbox]),.in-tasks-page textarea,.in-tasks-page select{border:1px solid var(--line-2);border-radius:8px;background:var(--bg-2);color:var(--text);padding:9px 10px;min-width:0;max-width:100%;font-size:12px}
+.in-tasks-toolbar input{width:min(240px,40vw)}
+.in-tasks-toolbar select{max-width:140px}
+.in-task-card{display:flex;align-items:flex-start;gap:10px;padding:13px 3px;border-top:1px solid var(--line);min-width:0}
+.in-task-card[hidden]{display:none}
+.in-task-check{width:19px;height:19px;flex:none;border:1.5px solid var(--muted-2);border-radius:50%;background:transparent;color:var(--bg)!important;display:grid;place-items:center;padding:0;margin-top:2px;font-size:12px}
+.in-task-check:hover{border-color:var(--brand)}
+.in-task-check.checked{border-color:var(--brand);background:var(--brand)}
+.in-task-check.mini{width:16px;height:16px;font-size:10px}
+.in-task-main{min-width:0;flex:1}
+.in-task-title{border:0;background:transparent;padding:0;text-align:left;font-weight:650;font-size:13px;overflow-wrap:anywhere}
+.in-task-title:hover{color:var(--brand)}
+.in-task-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:5px;color:var(--muted);font-size:11px}
+.in-task-meta .overdue{color:var(--red)}
+.in-task-meta button{border:0;background:transparent;color:var(--muted);padding:0;font-size:11px}
+.in-task-priority{padding:2px 6px;border-radius:5px;font-size:10px}
+.in-task-priority.p1{background:#72a7ff1a;color:var(--blue)}
+.in-task-priority.p2{background:#e7bc751a;color:var(--amber)}
+.in-task-priority.p3{background:#e982821a;color:var(--red)}
+.in-task-notes{font-size:11px;color:var(--muted);line-height:1.5;margin:7px 0 0;overflow-wrap:anywhere}
+.in-task-tags,.in-task-files{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.in-task-tags button,.in-task-files button{border:1px solid var(--line);border-radius:6px;background:var(--bg-2);padding:3px 7px;font-size:10px;color:var(--muted)}
+.in-task-tags button:hover,.in-task-files button:hover{color:var(--brand);border-color:var(--brand)}
+.in-task-actions{display:flex;align-items:center;gap:2px;opacity:.75}
+.in-task-actions button{width:29px;height:29px;border:0;background:transparent;border-radius:7px;color:var(--muted);padding:4px;font-size:14px}
+.in-task-actions button:hover{background:var(--panel-hover);color:var(--text)}
+.in-task-subtasks{border-left:2px solid var(--line-2);margin:9px 0 0 2px;padding:4px 0 4px 12px;display:grid;gap:7px}
+.in-task-subtasks>div{display:flex;align-items:center;gap:8px;font-size:11px}
+.in-task-subtasks>div span{flex:1;overflow-wrap:anywhere}
+.in-task-subtasks>div button:not(.in-task-check){border:0;background:transparent;color:var(--muted);font-size:10px}
+.in-task-subtasks .subdone{text-decoration:line-through;color:var(--muted)}
+.in-task-add-sub{border:0;background:transparent;color:var(--brand);font-size:11px;text-align:left;padding:4px 0}
+.in-task-empty{text-align:center;padding:60px 12px;color:var(--muted)}
+.in-task-empty strong{display:block;color:var(--text);font:700 15px Manrope,Inter,sans-serif;margin-bottom:5px}
+.in-task-empty p{font-size:12px;margin:0 0 14px}
+.in-task-assignment{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.in-task-assignment>div{min-width:0}
+.in-task-assignment strong,.in-task-assignment small{display:block}
+.in-task-assignment small{font-size:10px;color:var(--muted);margin-top:4px}
+.in-task-assignment p{font-size:11px;color:var(--muted);margin:7px 0}
+.in-task-backdrop{position:fixed;inset:0;z-index:200;background:#0009;display:grid;place-items:center;padding:16px;overflow:auto}
+.in-task-modal{width:min(100%,520px);max-height:min(92vh,820px);overflow:auto;background:var(--panel-raised);color:var(--text);border:1px solid var(--line-2);border-radius:15px;padding:20px;box-shadow:var(--shadow);display:grid;gap:13px}
+.in-task-modal header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.in-task-modal header h2{font:700 19px Manrope,Inter,sans-serif;margin:0}
+.in-task-modal header button{border:0;background:transparent;border-radius:7px;color:var(--muted);font-size:22px;padding:2px 8px}
+.in-task-modal label{display:grid;gap:6px;font-size:11px;color:var(--text-2);font-weight:600}
+.in-task-modal input,.in-task-modal textarea,.in-task-modal select{width:100%}
+.in-task-modal textarea{resize:vertical}
+.in-task-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.in-task-modal .in-task-flag-label{display:flex;align-items:center;gap:8px}
+.in-task-flag-label input{width:auto}
+.in-task-kids{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:7px;font-size:11px}
+.in-task-kids>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.in-task-kids button{border:0;background:transparent;color:var(--brand);font-size:10px}
+.in-task-modal footer{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;padding-top:7px;border-top:1px solid var(--line)}
+.in-task-modal footer .in-task-danger{margin-right:auto}
+.in-task-filter{font-size:11px;color:var(--muted);margin-bottom:8px}
+.in-task-filter button{border:0;background:transparent;color:var(--brand)}
+@media(max-width:780px){.in-tasks-page{padding:15px}.in-tasks-layout{grid-template-columns:1fr}.in-tasks-layout>aside{position:static}.in-tasks-layout>aside{display:block}.in-task-side-label{padding:3px 6px}.in-tasks-layout>aside>.in-task-sideitem{display:inline-flex;width:auto;max-width:100%;margin:3px 2px}.in-task-listrow{display:inline-flex;vertical-align:middle;max-width:100%}.in-task-listrow>.in-task-sideitem{width:auto}.in-task-listrow>.in-task-sideitem span{max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.in-task-sync{margin-top:8px}.in-tasks-content{padding:13px}}
+@media(max-width:520px){.in-tasks-page{padding:12px}.in-tasks-heading{align-items:flex-start;flex-direction:column;gap:12px}.in-tasks-heading>div:last-child{width:100%}.in-tasks-heading>div:last-child button{flex:1}.in-tasks-toolbar{align-items:stretch}.in-tasks-toolbar>div:first-child{width:100%}.in-tasks-toolbar>div:last-child{width:100%}.in-tasks-toolbar input{flex:1;width:100px}.in-tasks-toolbar select{width:110px}.in-task-card{gap:7px}.in-task-actions{gap:0}.in-task-actions button{width:26px}.in-task-form-grid{grid-template-columns:1fr}.in-task-modal{padding:16px}.in-task-assignment{flex-direction:column}}
