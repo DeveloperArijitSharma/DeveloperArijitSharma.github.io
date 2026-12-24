@@ -126,6 +126,7 @@
   let selectedChat = null;
   let currentChatMessages = [];
   let messageReplyTo = null;
+  let pendingMessageAttachments = [];
   let aiPendingFiles = [];
   let currentAnnouncementRows = [];
   let messageChannel = null;
@@ -2042,7 +2043,7 @@
     root.innerHTML=`<div class="page-wrap">${pageHeading('Messages','Stay in touch with classmates, teachers and study groups.',`<button class="button button-primary" data-action="create-chat">${icon('plus')} New conversation</button>`)}<div class="section-tabs"><button class="section-tab active" data-action="navigate-page" data-page="messages">${icon('messages-square')} Messages</button><button class="section-tab" data-action="navigate-page" data-page="calls">${icon('video')} Calls</button></div>
       ${errorText?`<div class="key-warning" style="margin-bottom:12px">Messages could not load: ${esc(errorText)}. Verify the existing <span class="mono">chats</span> and <span class="mono">messages</span> tables and their participant RLS policies.</div>`:''}
       <section class="panel messages-layout"><div class="conversation-list"><input id="chat-search" class="text-input message-search-input" placeholder="Search conversations…" aria-label="Search conversations"><div class="tabs"><button class="tab ${chatFilter==='classmate'?'active':''}" data-action="chat-filter" data-filter="classmate">Classmates</button><button class="tab ${chatFilter==='teacher'?'active':''}" data-action="chat-filter" data-filter="teacher">Teachers</button><button class="tab ${chatFilter==='group'?'active':''}" data-action="chat-filter" data-filter="group">Groups</button></div>${filtered.map(c=>`<button class="conversation-item ${c.id===selectedChat?'active':''}" data-action="open-chat" data-id="${esc(c.id)}"><span class="conversation-avatar">${initials(c.chat_name)}</span><span style="min-width:0"><strong>${esc(c.chat_name)}</strong><small>${esc(c.chat_type||'conversation')}</small></span></button>`).join('')||`<div class="empty-state" style="padding:24px 10px"><div class="empty-state-icon">${icon('messages-square')}</div><h3>No conversations</h3><p>Create a conversation to start messaging.</p><button class="button button-secondary button-small" data-action="create-chat">New conversation</button></div>`}</div>
-      <div class="conversation-view">${active?`<div class="conversation-view-head"><div><strong>${esc(active.chat_name)}</strong><div class="tiny muted" style="margin-top:3px">${esc(active.chat_type||'conversation')}</div></div><input id="message-search" class="text-input message-search-input" placeholder="Find in chat…" aria-label="Find in conversation"><button class="icon-button" data-action="refresh-page" title="Refresh messages">${icon('refresh')}</button></div><div class="conversation-messages" id="conversation-messages">${messages.map(m=>renderChatMessage(m,messages)).join('')||'<div class="messages-placeholder">No messages yet. Start the conversation below.</div>'}</div>${messageReplyTo?`<div class="message-reply-banner"><span>Replying to <strong>${esc(messageReplyTo.text||'message')}</strong></span><button type="button" class="text-button" data-action="cancel-message-reply">Cancel</button></div>`:''}<div class="message-composer"><input id="message-input" class="text-input" placeholder="Write a message…"><button class="button button-primary button-small" data-action="send-message" data-id="${esc(active.id)}">${icon('send')} Send</button></div>`:`<div class="messages-placeholder">${errorText?'The conversation list could not be loaded.':'Select a conversation or create a new one.'}</div>`}</div></section></div>`;
+      <div class="conversation-view">${active?`<div class="conversation-view-head"><div><strong>${esc(active.chat_name)}</strong><div class="tiny muted" style="margin-top:3px">${esc(active.chat_type||'conversation')}</div></div><input id="message-search" class="text-input message-search-input" placeholder="Find in chat…" aria-label="Find in conversation"><button class="icon-button" data-action="refresh-page" title="Refresh messages">${icon('refresh')}</button></div><div class="conversation-messages" id="conversation-messages">${messages.map(m=>renderChatMessage(m,messages)).join('')||'<div class="messages-placeholder">No messages yet. Start the conversation below.</div>'}</div>${messageReplyTo?`<div class="message-reply-banner"><span>Replying to <strong>${esc(messageReplyTo.text||'message')}</strong></span><button type="button" class="text-button" data-action="cancel-message-reply">Cancel</button></div>`:''}<div class="message-composer"><input id="message-input" class="text-input" placeholder="Write a message…"><button class="button button-secondary button-small" data-action="message-attach-file" title="Attach a school-shared file">📎 ${pendingMessageAttachments.length||0} </button><button class="button button-primary button-small" data-action="send-message" data-id="${esc(active.id)}">${icon('send')} Send</button></div>`:`<div class="messages-placeholder">${errorText?'The conversation list could not be loaded.':'Select a conversation or create a new one.'}</div>`}</div></section></div>`;
     const messageRoot=$('#conversation-messages');if(messageRoot)messageRoot.scrollTop=messageRoot.scrollHeight;
     if(active&&isLive())subscribeToChat(active.id);
     else unsubscribeFromChat();
@@ -2055,7 +2056,8 @@
     const reactions=m.reactions&&typeof m.reactions==='object'?m.reactions:{};
     const reactionButtons=['👍','❤️','😂'].map(emoji=>'<button class="message-reaction" type="button" data-action="message-react" data-id="'+esc(m.id)+'" data-reaction="'+emoji+'">'+emoji+' '+(Array.isArray(reactions[emoji])?reactions[emoji].length:0)+'</button>').join('');
     const controls=mine&&!deleted?'<button class="text-button" type="button" data-action="message-edit" data-id="'+esc(m.id)+'">Edit</button><button class="text-button" type="button" data-action="message-delete" data-id="'+esc(m.id)+'">Delete</button>':'';
-    const body=deleted?'<em class="message-deleted">This message was deleted.</em>':reply+esc(m.text||'').replace(/\n/g,'<br>');
+    const attachmentMarkup=(Array.isArray(m.attachments)?m.attachments:[]).map(file=>'<button class="message-attachment" type="button" data-action="open-message-attachment" data-file-id="'+esc(file.file_id)+'">📎 '+esc(file.name||'Shared file')+'</button>').join('');
+    const body=deleted?'<em class="message-deleted">This message was deleted.</em>':reply+esc(m.text||'').replace(/\n/g,'<br>')+(attachmentMarkup?'<div class="message-attachments">'+attachmentMarkup+'</div>':'');
     const meta=deleted?'':'<button class="text-button" type="button" data-action="reply-to-message" data-id="'+esc(m.id)+'">Reply</button>'+controls;
     return '<div class="message-line '+(mine?'mine':'')+'" data-message-id="'+esc(m.id)+'"><div class="conversation-avatar">'+(mine?initials(userName()):'•')+'</div><div class="bubble">'+body+'<div class="message-bubble-meta"><small>'+fmtTime(m.created_at)+(m.edited_at?' · edited':'')+'</small>'+meta+'</div>'+(deleted?'':'<div class="message-reactions">'+reactionButtons+'</div>')+'</div></div>';
   }
@@ -2064,16 +2066,46 @@
     try{messageChannel=supa.channel(`inspiro-chat-${chatId}`).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:`chat_id=eq.${chatId}`},async()=>{if(currentPage==='messages'&&selectedChat===chatId){clearApiReadCache();await renderPage();}}).subscribe();}catch(error){console.warn('Realtime subscription unavailable:',error);}
   }
   function unsubscribeFromChat(){if(messageChannel&&supa){try{supa.removeChannel(messageChannel);}catch{}messageChannel=null;}}
-  async function sendChatMessage(chatId,text,replyToId=null){
-    const clean=text.trim();if(!clean)return;
+  async function sendChatMessage(chatId,text,replyToId=null,attachmentIds=[]){
+    const clean=text.trim();if(!clean&&!attachmentIds.length)return;
+    let attachments=[];
+    if(attachmentIds.length){
+      let files=[];
+      if(isLive()){
+        const {data,error}=await supa.from('file_manager_files').select('id,name,visibility').in('id',attachmentIds).eq('visibility','school');
+        if(error)throw error;files=data||[];
+      }else files=(local.files||[]).filter(file=>attachmentIds.includes(file.id));
+      if(files.length!==attachmentIds.length)throw new Error('Only files shared with the school can be attached to a conversation.');
+      attachments=files.map(file=>({file_id:file.id,name:file.name}));
+    }
     if(isLive()){
-      const payload={chat_id:chatId,sender_id:userId(),text:clean};if(replyToId)payload.reply_to_message_id=replyToId;
+      const payload={chat_id:chatId,sender_id:userId(),text:clean,attachments};if(replyToId)payload.reply_to_message_id=replyToId;
       const {error}=await supa.from('messages').insert(payload);if(error)throw error;
     }else{
       local.messages[chatId]=local.messages[chatId]||[];
-      local.messages[chatId].push({id:uid(),chat_id:chatId,sender_id:userId(),text:clean,reply_to_message_id:replyToId,created_at:nowIso()});saveLocal();
+      local.messages[chatId].push({id:uid(),chat_id:chatId,sender_id:userId(),text:clean,attachments,reply_to_message_id:replyToId,created_at:nowIso()});saveLocal();
     }
-    messageReplyTo=null;await renderPage();
+    messageReplyTo=null;pendingMessageAttachments=[];await renderPage();
+  }
+  async function openMessageFilePicker(){
+    let files=[];
+    if(isLive()){
+      const all=await loadFiles();files=all.filter(file=>file.visibility==='school');
+    }else files=(local.files||[]).filter(file=>file.visibility==='school'||!file.visibility);
+    if(!files.length){toast('No school-shared files are available to attach. Upload or share a school file in Files first.','info');return;}
+    const rows=files.map(file=>'<label class="message-file-option"><input type="checkbox" data-message-file="'+esc(file.id)+'" '+(pendingMessageAttachments.includes(file.id)?'checked':'')+'><span><strong>'+esc(file.name)+'</strong><small>'+esc(file.extension||file.mime_type||'File')+' · '+fmtBytes(file.size_bytes||0)+'</small></span></label>').join('');
+    modal('Attach from Files','<div class="message-file-picker">'+rows+'</div>',{footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" data-action="confirm-message-attachments">Attach selected</button>'});
+  }
+  async function openMessageAttachment(fileId){
+    if(!isLive()){
+      const file=(local.files||[]).find(item=>item.id===fileId);if(file?.data_url){window.open(file.data_url,'_blank','noopener,noreferrer');return}
+      throw new Error('This demo attachment is not available.');
+    }
+    const {data,error}=await supa.from('file_manager_files').select('storage_path,visibility').eq('id',fileId).eq('visibility','school').single();
+    if(error)throw error;
+    const signed=await supa.storage.from('file-manager').createSignedUrl(data.storage_path,300);
+    if(signed.error)throw signed.error;
+    window.open(signed.data.signedUrl,'_blank','noopener,noreferrer');
   }
   async function createChat(name,type){
     const clean=name.trim();if(!clean)throw new Error('Enter a conversation name.');
@@ -2393,7 +2425,10 @@
         }
         case'cancel-message-reply':messageReplyTo=null;await renderPage();break;
         case'create-chat':openCreateChatModal();break;
-        case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null);break;}
+        case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null,pendingMessageAttachments);break;}
+        case'message-attach-file':await openMessageFilePicker();break;
+        case'confirm-message-attachments':pendingMessageAttachments=$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
+        case'open-message-attachment':await openMessageAttachment(target.dataset.fileId);break;
         case'settings-tab':settingsTab=target.dataset.tab;await renderPage();break;
         case'pick-profile-photo':$('#profile-photo-input')?.click();break;
         case'remove-profile-photo':delete prefs.profilePhotoDataUrl;persistPrefs();updateUserChrome();await renderPage();toast('Profile picture removed.');break;
