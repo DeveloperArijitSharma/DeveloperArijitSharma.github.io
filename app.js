@@ -2079,7 +2079,7 @@
       attachments=files.map(file=>({file_id:file.id,name:file.name}));
     }
     if(isLive()){
-      const payload={chat_id:chatId,sender_id:userId(),text:clean,attachments};if(replyToId)payload.reply_to_message_id=replyToId;
+      const payload={chat_id:chatId,sender_id:userId(),text:clean||'Shared a file.',attachments};if(replyToId)payload.reply_to_message_id=replyToId;
       const {error}=await supa.from('messages').insert(payload);if(error)throw error;
     }else{
       local.messages[chatId]=local.messages[chatId]||[];
