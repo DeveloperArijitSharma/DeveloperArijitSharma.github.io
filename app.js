@@ -121,6 +121,8 @@
   let currentFolder = null;
   let fileFilter = 'all';
   let fileSearch = '';
+  let fileView = 'grid';
+  let fileSelected = new Set();
   let selectedChat = null;
   let currentChatMessages = [];
   let messageReplyTo = null;
@@ -1888,9 +1890,10 @@
     let files=[],folders=[],errorText='';try{[files,folders]=await Promise.all([loadFiles(),loadFolders()]);}catch(error){errorText=error.message;files=[];}
     const storageUsed=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0);
     const storagePercent=Math.min(100,Math.round(storageUsed/FILE_QUOTA_BYTES*100));
-    let selected=files.filter(f=>fileFilter==='all'||f.category===fileFilter).filter(f=>!fileSearch||f.name.toLowerCase().includes(fileSearch.toLowerCase()));
+    let selected=files.filter(f=>fileFilter==='all'||(fileFilter==='recent'?true:fileFilter==='starred'?fileIsStarred(f.id):f.category===fileFilter)).filter(f=>!fileSearch||f.name.toLowerCase().includes(fileSearch.toLowerCase()));
+    if(fileFilter==='recent')selected=selected.slice(0,30);
     if(currentFolder)selected=selected.filter(f=>f.folder_id===currentFolder);
-    const categories=[['all','All files'],['school_work','School work'],['documents','Documents'],['images','Images'],['system_files','System images (.dmg)'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
+    const categories=[['all','All files'],['recent','Recents'],['starred','Starred'],['school_work','School work'],['documents','Documents'],['images','Images'],['system_files','System images (.dmg)'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
     root.innerHTML=`<div class="page-wrap">${pageHeading('Files','A single place for school work, notebook exports, AI files and your personal documents.',`<button class="button button-secondary" data-action="create-folder">${icon('folder-plus')} New folder</button><button class="button button-primary" data-action="choose-upload">${icon('upload')} Upload files</button>`)}
       ${errorText?`<div class="key-warning" style="margin-bottom:14px">The cloud File Manager could not load: ${esc(errorText)}. Check the <span class="mono">file_manager_files</span> table, private <span class="mono">file-manager</span> bucket and RLS policies.</div>`:''}
       ${isLive()?`<section class="panel storage-quota-panel"><div class="storage-quota-head"><div><strong>Cloud storage</strong><span>${fmtBytes(storageUsed)} of 100 MB used</span></div><strong>${storagePercent}%</strong></div><div class="storage-quota-track"><span style="width:${storagePercent}%"></span></div><p>Each account has a 100 MB personal storage allowance.</p></section>`:''}
@@ -1899,6 +1902,70 @@
        <div class="panel-body">${selected.length?`<div class="file-grid">${selected.map(f=>`<article class="file-card"><div class="file-card-head"><span class="file-type">${esc((f.extension||'FILE').toUpperCase())}</span><button class="icon-action" title="File actions" data-action="file-actions" data-id="${esc(f.id)}">${icon('more-horizontal')}</button></div><h4 title="${esc(f.name)}">${esc(f.name)}</h4><p>${fmtBytes(f.size_bytes)} · ${esc(f.category||'personal').replaceAll('_',' ')}</p><div class="file-card-foot"><span class="tiny muted">${fmtDate(f.created_at)}</span><div><button class="icon-action" title="Download" data-action="file-download" data-id="${esc(f.id)}">${icon('download')}</button><button class="icon-action" title="Rename" data-action="file-rename" data-id="${esc(f.id)}">${icon('edit')}</button><button class="icon-action" title="Delete" data-action="file-delete" data-id="${esc(f.id)}">${icon('trash')}</button></div></div></article>`).join('')}</div>`:emptyState('folder','No files in this view','Upload a document or image to start organising your work.','Upload files','choose-upload')}</div>
        <div class="panel-body" style="border-top:1px solid var(--line)"><label class="drop-zone" id="file-drop-zone" for="file-upload-input">${icon('cloud-upload')}<strong>Drop files here or browse</strong><span>PDF, TXT, MD, Office files, images, audio and video</span><input id="file-upload-input" type="file" multiple hidden></label></div>
       </section></div></div>`;
+    enhanceFilesView(root,selected);
+  }
+  function fileIsStarred(id){
+    return (prefs.starredFiles||[]).includes(id);
+  }
+  function enhanceFilesView(root,rows){
+    const panel=root.querySelector('.file-manager-layout > section');
+    const grid=panel?.querySelector('.file-grid');
+    const head=panel?.querySelector('.panel-header');
+    if(!panel||!head)return;
+    const toolbar=document.createElement('div');
+    toolbar.className='files-workspace-toolbar';
+    toolbar.innerHTML='<div class="files-view-controls"><button type="button" data-action="files-view" data-view="grid" class="'+(fileView==='grid'?'active':'')+'">Grid</button><button type="button" data-action="files-view" data-view="list" class="'+(fileView==='list'?'active':'')+'">List</button><button type="button" data-action="files-view" data-view="gallery" class="'+(fileView==='gallery'?'active':'')+'">Gallery</button></div><div class="files-bulk-controls"><button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'')+'</div>';
+    head.after(toolbar);
+    if(grid){
+      grid.classList.add('files-view-'+fileView);
+      grid.querySelectorAll('.file-card').forEach(card=>{
+        const more=card.querySelector('[data-action="file-actions"]');
+        const id=more?.dataset.id;
+        if(!id)return;
+        const top=card.querySelector('.file-card-head');
+        if(top&&!top.querySelector('[data-file-select]')){
+          const check=document.createElement('input');check.type='checkbox';check.dataset.fileSelect=id;check.setAttribute('aria-label','Select file');check.checked=fileSelected.has(id);top.prepend(check);
+        }
+        if(top&&!top.querySelector('[data-action="file-star"]')){
+          const star=document.createElement('button');star.type='button';star.className='icon-action';star.dataset.action='file-star';star.dataset.id=id;star.title=fileIsStarred(id)?'Remove from Starred':'Add to Starred';star.textContent=fileIsStarred(id)?'★':'☆';top.insertBefore(star,more);
+        }
+        const title=card.querySelector('h4');
+        if(title&&!title.querySelector('[data-action="file-preview"]')){
+          const open=document.createElement('button');open.type='button';open.dataset.action='file-preview';open.dataset.id=id;open.className='files-preview-title';open.textContent=title.textContent;title.replaceWith(open);
+        }
+        const foot=card.querySelector('.file-card-foot > div');
+        if(foot&&!foot.querySelector('[data-action="file-preview"]')){
+          const preview=document.createElement('button');preview.type='button';preview.className='icon-action';preview.dataset.action='file-preview';preview.dataset.id=id;preview.title='Preview';preview.textContent='↗';foot.prepend(preview);
+        }
+      });
+    }
+  }
+  async function previewInspiroFile(id){
+    try{
+      const files=await loadFiles();
+      const file=files.find(x=>x.id===id)||local.files.find(x=>x.id===id);
+      if(!file)throw new Error('File not found.');
+      let url='';
+      if(isLive()){
+        const {data,error}=await supa.storage.from('file-manager').createSignedUrl(file.storage_path,300);
+        if(error)throw error;url=data.signedUrl;
+      }else if(file.data_url)url=file.data_url;
+      else url=URL.createObjectURL(new Blob([file.content||file.content_text||''],{type:file.mime_type||'application/octet-stream'}));
+      const type=file.mime_type||'application/octet-stream';
+      let content='';
+      if(type.startsWith('image/'))content='<img class="files-preview-image" src="'+esc(url)+'" alt="'+esc(file.name)+'">';
+      else if(type==='application/pdf'||file.extension==='pdf')content='<iframe class="files-preview-frame" src="'+esc(url)+'" title="'+esc(file.name)+'"></iframe>';
+      else content='<div class="files-preview-other"><strong>'+esc(file.name)+'</strong><p>Preview is not available for this file type.</p><a href="'+esc(url)+'" target="_blank" rel="noopener">Open file</a></div>';
+      modal('Preview · '+file.name,'<div class="files-preview">'+content+'</div>',{wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Close</button><button class="button button-primary" data-action="file-download" data-id="'+esc(id)+'">Download</button>'});
+    }catch(error){toast(error.message,'error');}
+  }
+  async function deleteSelectedInspiroFiles(){
+    const ids=[...fileSelected];if(!ids.length)return;
+    if(!confirm('Delete '+ids.length+' selected file(s)?'))return;
+    try{
+      for(const id of ids)await deleteFile(id);
+      fileSelected.clear();await renderPage();
+    }catch(error){toast(error.message,'error');}
   }
   function categoryForFile(name){
     const lower=name.toLowerCase(),ext=lower.split('.').pop();if(/notebook|study note/.test(lower))return'notebook_notes';if(/prompt|assistant|ai_work/.test(lower))return'ai_work';if(/school|homework|assignment|classwork|exam|worksheet|project|circular|notice/.test(lower))return'school_work';if(['jpg','jpeg','png','gif','webp','svg','bmp','tif','tiff'].includes(ext))return'images';if(ext==='dmg')return'system_files';if(['pdf','txt','md','doc','docx','xls','xlsx','ppt','pptx','csv'].includes(ext))return'documents';return'personal';
@@ -2269,6 +2336,12 @@
         case'create-folder':openCreateFolderModal();break;
         case'choose-upload':$('#file-upload-input')?.click();break;
         case'file-filter':fileFilter=target.dataset.filter;currentFolder=null;await renderPage();break;
+        case'files-view':fileView=target.dataset.view;await renderPage();break;
+        case'file-star':{const stars=new Set(prefs.starredFiles||[]);if(stars.has(id))stars.delete(id);else stars.add(id);prefs.starredFiles=[...stars];persistPrefs();await renderPage();break;}
+        case'file-preview':await previewInspiroFile(id);break;
+        case'files-select-all':{const ids=[...$('.file-card [data-file-select]')].map(x=>x.dataset.fileSelect);if(ids.length&&ids.every(x=>fileSelected.has(x)))ids.forEach(x=>fileSelected.delete(x));else ids.forEach(x=>fileSelected.add(x));await renderPage();break;}
+        case'files-download-selected':for(const fileId of fileSelected)await downloadFile(fileId);break;
+        case'files-delete-selected':await deleteSelectedInspiroFiles();break;
         case'open-folder':currentFolder=id;await renderPage();break;
         case'root-folder':currentFolder=null;await renderPage();break;
         case'file-download':closeModal();await downloadFile(id);break;
