@@ -596,7 +596,7 @@
     if(event.key==='?'){event.preventDefault();showKeyboardShortcuts();return;}
     if(shortcutPrefixAt&&Date.now()-shortcutPrefixAt<1200){
       const key=event.key.toLowerCase();shortcutPrefixAt=0;
-      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',t:'tasks',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings',d:'admin'};
+      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',t:'tasks',k:'calendar',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings',d:'admin'};
       if(pages[key]){event.preventDefault();navigate(pages[key]);}
       return;
     }
@@ -604,7 +604,7 @@
   }
   function openSearch(){$('#search-overlay').classList.remove('hidden');$('#global-search-input').value='';renderSearchResults();setTimeout(()=>$('#global-search-input').focus(),20);}
   function closeSearch(){$('#search-overlay').classList.add('hidden');}
-  const SEARCH_PAGES=[['overview','Overview','layout-dashboard'],['ai','Inspiro AI','sparkles'],['notebooks','Notebooks','book-open'],['classwork','Classrooms','graduation-cap'],['tasks','Inspiro Tasks','check-square'],['files','Files','folder'],['messages','Messages','messages-square'],['announcements','Announcements','megaphone'],['settings','Settings','settings']];
+  const SEARCH_PAGES=[['overview','Overview','layout-dashboard'],['ai','Inspiro AI','sparkles'],['notebooks','Notebooks','book-open'],['classwork','Classrooms','graduation-cap'],['tasks','Inspiro Tasks','check-square'],['calendar','Inspiro Calendar','calendar-days'],['files','Files','folder'],['messages','Messages','messages-square'],['announcements','Announcements','megaphone'],['settings','Settings','settings']];
   function renderSearchResults(){
     const q=$('#global-search-input').value.trim().toLowerCase();let items=SEARCH_PAGES.filter(x=>!q||x[1].toLowerCase().includes(q));
     const notebookMatches=(local.notebooks||[]).filter(n=>!q||n.title.toLowerCase().includes(q)).slice(0,5).map(n=>({title:n.title,sub:'Notebook',icon:'book-open',action:`open-notebook`,id:n.id}));
@@ -1226,7 +1226,7 @@
   async function renderPage(){
     const root=$('#page-content');root.innerHTML=`<section class="page-loading">${supabaseLoader()}<span>Loading workspace</span></section>`;
     try{
-      switch(currentPage){case'overview':if(schoolRole==='admin')await renderAdminDashboard(root);else await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'tasks':window.InspiroTasks.mount(root,{client:isLive()?supa:null,userId:userId(),role:schoolRole,live:isLive()});break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
+      switch(currentPage){case'overview':if(schoolRole==='admin')await renderAdminDashboard(root);else await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'tasks':window.InspiroTasks.mount(root,{client:isLive()?supa:null,userId:userId(),role:schoolRole,live:isLive()});break;case'calendar':window.InspiroCalendar.mount(root,{client:isLive()?supa:null,userId:userId(),role:schoolRole,live:isLive()});break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
     }catch(error){console.error(error);root.innerHTML=`<div class="page-wrap"><div class="page-heading"><div><h1>Something needs attention</h1><p>${esc(error.message||'The page could not load.')}</p></div><button class="button button-secondary" data-action="refresh-page">${icon('refresh')} Retry</button></div></div>`;}
   }
 
