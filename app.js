@@ -1963,8 +1963,14 @@
     const ids=[...fileSelected];if(!ids.length)return;
     if(!confirm('Delete '+ids.length+' selected file(s)?'))return;
     try{
-      for(const id of ids)await deleteFile(id);
-      fileSelected.clear();await renderPage();
+      if(isLive()){
+        const {data,error}=await supa.from('file_manager_files').select('id,storage_path').eq('owner_id',userId()).in('id',ids);
+        if(error)throw error;
+        const rows=data||[],paths=rows.map(row=>row.storage_path).filter(Boolean);
+        if(paths.length){const removed=await supa.storage.from('file-manager').remove(paths);if(removed.error)throw removed.error;}
+        if(rows.length){const deleted=await supa.from('file_manager_files').delete().eq('owner_id',userId()).in('id',rows.map(row=>row.id));if(deleted.error)throw deleted.error;}
+      }else{local.files=local.files.filter(file=>!ids.includes(file.id));saveLocal();}
+      fileSelected.clear();await renderPage();toast('Selected files deleted.');
     }catch(error){toast(error.message,'error');}
   }
   function categoryForFile(name){
@@ -2544,12 +2550,18 @@
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
     if(event.target.id==='ai-file-input'){try{await handleAiFileSelection(event.target);}catch(error){toast(error.message||'Could not add study files.','error');}}
-    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.matches('[data-file-select]')){
+      const id=event.target.dataset.fileSelect;if(event.target.checked)fileSelected.add(id);else fileSelected.delete(id);
+      const controls=$('.files-bulk-controls');if(controls){controls.innerHTML='<button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'');}
+    }
     if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
   }
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
-    if(event.target.id==='file-search'||event.target.id==='student-directory-search')handleChanges(event);
+    if(event.target.id==='file-search'||event.target.id==='student-directory-search'||event.target.matches('[data-file-select]'))handleChanges(event);
+    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
