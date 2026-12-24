@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 22
       - name: Check application JavaScript syntax
-        run: node --check app.js && node --check tasks.js
+        run: node --check app.js && node --check tasks.js && node --check calendar.js
       - name: Check Electron main and preload syntax
         run: node --check electron/main.cjs && node --check electron/preload.cjs
       - name: Run release contract tests
