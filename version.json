@@ -12,7 +12,8 @@
     "Tasks can attach documents from the existing Files workspace.",
     "Responsive layouts follow the existing Lodha Inspiro green, light and dark design system.",
     "Local-first task cache and queued offline changes; cloud synchronisation activates after the database migration is applied.",
-    "Existing Planner reminders and other workspace pages remain available."
+    "Existing Planner reminders and other workspace pages remain available.",
+    "Adds Inspiro Calendar with month, week, day, agenda and year views, personal/school events, recurring schedules, and Classroom/Tasks deadline overlays."
   ],
   "baseBranch": "main",
   "releaseBranch": "release/6.0.0-tasks"
