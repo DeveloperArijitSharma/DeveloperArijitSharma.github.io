@@ -6,6 +6,7 @@ const APP_SHELL=[
   './tasks.css?v=6.0.0',
   './tasks.js?v=6.0.0',
   './calendar.css?v=6.0.0',
+  './features-6.css?v=6.0.0',
   './calendar.js?v=6.0.0',
   './app.js?v=6.0.0',
   './config.js',
