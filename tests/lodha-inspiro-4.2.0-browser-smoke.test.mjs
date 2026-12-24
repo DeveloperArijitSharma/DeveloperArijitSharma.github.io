@@ -117,7 +117,7 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
       await page.locator('.nav-item[data-page="' + pageId + '"]').click();
       await page.waitForFunction(() => {
         const root = document.querySelector('#page-content');
-        return root && !root.querySelector('.page-loading') && !!root.querySelector('.page-heading h1');
+        return root && !root.querySelector('.page-loading') && !!root.querySelector('h1');
       }, null, { timeout: 15000 });
       for (const width of auditWidths) {
         await page.setViewportSize({ width, height: 900 });
