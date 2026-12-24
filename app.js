@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '5.0.0';
+  const APP_VERSION = '6.0.0';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -121,9 +121,12 @@
   let currentFolder = null;
   let fileFilter = 'all';
   let fileSearch = '';
+  let fileView = 'grid';
+  let fileSelected = new Set();
   let selectedChat = null;
   let currentChatMessages = [];
   let messageReplyTo = null;
+  let pendingMessageAttachments = [];
   let aiPendingFiles = [];
   let currentAnnouncementRows = [];
   let messageChannel = null;
@@ -596,7 +599,7 @@
     if(event.key==='?'){event.preventDefault();showKeyboardShortcuts();return;}
     if(shortcutPrefixAt&&Date.now()-shortcutPrefixAt<1200){
       const key=event.key.toLowerCase();shortcutPrefixAt=0;
-      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings',d:'admin'};
+      const pages={o:'overview',m:'messages',a:'ai-tools',p:'planner',t:'tasks',k:'calendar',f:'files',c:'classwork',n:'notebooks',l:'mail',s:'settings',d:'admin'};
       if(pages[key]){event.preventDefault();navigate(pages[key]);}
       return;
     }
@@ -604,7 +607,7 @@
   }
   function openSearch(){$('#search-overlay').classList.remove('hidden');$('#global-search-input').value='';renderSearchResults();setTimeout(()=>$('#global-search-input').focus(),20);}
   function closeSearch(){$('#search-overlay').classList.add('hidden');}
-  const SEARCH_PAGES=[['overview','Overview','layout-dashboard'],['ai','Inspiro AI','sparkles'],['notebooks','Notebooks','book-open'],['classwork','Classrooms','graduation-cap'],['files','File Manager','folder'],['messages','Messages','messages-square'],['announcements','Announcements','megaphone'],['settings','Settings','settings']];
+  const SEARCH_PAGES=[['overview','Overview','layout-dashboard'],['ai','Inspiro AI','sparkles'],['notebooks','Notebooks','book-open'],['classwork','Classrooms','graduation-cap'],['tasks','Inspiro Tasks','check-square'],['calendar','Inspiro Calendar','calendar-days'],['files','Files','folder'],['messages','Messages','messages-square'],['announcements','Announcements','megaphone'],['settings','Settings','settings']];
   function renderSearchResults(){
     const q=$('#global-search-input').value.trim().toLowerCase();let items=SEARCH_PAGES.filter(x=>!q||x[1].toLowerCase().includes(q));
     const notebookMatches=(local.notebooks||[]).filter(n=>!q||n.title.toLowerCase().includes(q)).slice(0,5).map(n=>({title:n.title,sub:'Notebook',icon:'book-open',action:`open-notebook`,id:n.id}));
@@ -1226,7 +1229,7 @@
   async function renderPage(){
     const root=$('#page-content');root.innerHTML=`<section class="page-loading">${supabaseLoader()}<span>Loading workspace</span></section>`;
     try{
-      switch(currentPage){case'overview':if(schoolRole==='admin')await renderAdminDashboard(root);else await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
+      switch(currentPage){case'overview':if(schoolRole==='admin')await renderAdminDashboard(root);else await renderOverview(root);break;case'ai':renderAiPage(root);break;case'ai-tools':renderAiTools(root);break;case'notebooks':await renderNotebooks(root);break;case'classwork':await renderClasswork(root);break;case'files':await renderFiles(root);break;case'messages':await renderMessages(root);break;case'announcements':await renderAnnouncements(root);break;case'mail':await renderMail(root);break;case'alarms':await renderAlarms(root);break;case'tasks':window.InspiroTasks.mount(root,{client:isLive()?supa:null,userId:userId(),role:schoolRole,live:isLive()});break;case'calendar':window.InspiroCalendar.mount(root,{client:isLive()?supa:null,userId:userId(),role:schoolRole,live:isLive()});break;case'planner':await renderPlanner(root);break;case'tests':await renderMockTests(root);break;case'family':await renderFamily(root);break;case'calls':await renderCalls(root);break;case'admin':await renderAdmin(root);break;case'settings':renderSettings(root);break;default:await renderOverview(root);}
     }catch(error){console.error(error);root.innerHTML=`<div class="page-wrap"><div class="page-heading"><div><h1>Something needs attention</h1><p>${esc(error.message||'The page could not load.')}</p></div><button class="button button-secondary" data-action="refresh-page">${icon('refresh')} Retry</button></div></div>`;}
   }
 
@@ -1888,17 +1891,88 @@
     let files=[],folders=[],errorText='';try{[files,folders]=await Promise.all([loadFiles(),loadFolders()]);}catch(error){errorText=error.message;files=[];}
     const storageUsed=files.reduce((sum,file)=>sum+Number(file.size_bytes||0),0);
     const storagePercent=Math.min(100,Math.round(storageUsed/FILE_QUOTA_BYTES*100));
-    let selected=files.filter(f=>fileFilter==='all'||f.category===fileFilter).filter(f=>!fileSearch||f.name.toLowerCase().includes(fileSearch.toLowerCase()));
+    let selected=files.filter(f=>fileFilter==='all'||(fileFilter==='recent'?true:fileFilter==='starred'?fileIsStarred(f.id):f.category===fileFilter)).filter(f=>!fileSearch||f.name.toLowerCase().includes(fileSearch.toLowerCase()));
+    if(fileFilter==='recent')selected=selected.slice(0,30);
     if(currentFolder)selected=selected.filter(f=>f.folder_id===currentFolder);
-    const categories=[['all','All files'],['school_work','School work'],['documents','Documents'],['images','Images'],['system_files','System images (.dmg)'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
-    root.innerHTML=`<div class="page-wrap">${pageHeading('File Manager','A single place for school work, notebook exports, AI files and your personal documents.',`<button class="button button-secondary" data-action="create-folder">${icon('folder-plus')} New folder</button><button class="button button-primary" data-action="choose-upload">${icon('upload')} Upload files</button>`)}
+    const categories=[['all','All files'],['recent','Recents'],['starred','Starred'],['school_work','School work'],['documents','Documents'],['images','Images'],['system_files','System images (.dmg)'],['ai_work','AI work'],['notebook_notes','Notebook notes'],['personal','Personal']];
+    root.innerHTML=`<div class="page-wrap">${pageHeading('Files','A single place for school work, notebook exports, AI files and your personal documents.',`<button class="button button-secondary" data-action="create-folder">${icon('folder-plus')} New folder</button><button class="button button-primary" data-action="choose-upload">${icon('upload')} Upload files</button>`)}
       ${errorText?`<div class="key-warning" style="margin-bottom:14px">The cloud File Manager could not load: ${esc(errorText)}. Check the <span class="mono">file_manager_files</span> table, private <span class="mono">file-manager</span> bucket and RLS policies.</div>`:''}
       ${isLive()?`<section class="panel storage-quota-panel"><div class="storage-quota-head"><div><strong>Cloud storage</strong><span>${fmtBytes(storageUsed)} of 100 MB used</span></div><strong>${storagePercent}%</strong></div><div class="storage-quota-track"><span style="width:${storagePercent}%"></span></div><p>Each account has a 100 MB personal storage allowance.</p></section>`:''}
-      <div class="file-manager-layout"><aside class="panel folder-nav"><div class="section-label" style="padding:7px 8px">CATEGORIES</div>${categories.map(([id,label])=>`<button class="folder-link ${fileFilter===id?'active':''}" data-action="file-filter" data-filter="${id}"><span>${icon(id==='all'?'folder':id==='images'?'image':id==='notebook_notes'?'book-open':'file-text')}</span><span>${label}</span><span class="folder-count">${id==='all'?files.length:files.filter(f=>f.category===id).length}</span></button>`).join('')}<div class="divider"></div><div class="section-label" style="padding:3px 8px">FOLDERS</div>${folders.map(f=>`<button class="folder-link ${currentFolder===f.id?'active':''}" data-action="open-folder" data-id="${esc(f.id)}"><span>${icon('folder')}</span><span>${esc(f.name)}</span></button>`).join('')}${currentFolder?`<button class="folder-link" data-action="root-folder">${icon('arrow-left')}<span>All folders / root</span></button>`:''}</aside>
+      <div class="file-manager-layout"><aside class="panel folder-nav"><div class="section-label" style="padding:7px 8px">CATEGORIES</div>${categories.map(([id,label])=>`<button class="folder-link ${fileFilter===id?'active':''}" data-action="file-filter" data-filter="${id}"><span>${icon(id==='all'?'folder':id==='images'?'image':id==='notebook_notes'?'book-open':'file-text')}</span><span>${label}</span><span class="folder-count">${id==='all'?files.length:id==='recent'?Math.min(30,files.length):id==='starred'?files.filter(f=>fileIsStarred(f.id)).length:files.filter(f=>f.category===id).length}</span></button>`).join('')}<div class="divider"></div><div class="section-label" style="padding:3px 8px">FOLDERS</div>${folders.map(f=>`<button class="folder-link ${currentFolder===f.id?'active':''}" data-action="open-folder" data-id="${esc(f.id)}"><span>${icon('folder')}</span><span>${esc(f.name)}</span></button>`).join('')}${currentFolder?`<button class="folder-link" data-action="root-folder">${icon('arrow-left')}<span>All folders / root</span></button>`:''}</aside>
       <section class="panel"><div class="panel-header"><div><div class="panel-title">${currentFolder?esc(folders.find(f=>f.id===currentFolder)?.name||'Folder'):categories.find(c=>c[0]===fileFilter)?.[1]||'All files'}</div><div class="panel-subtitle">${selected.length} file${selected.length===1?'':'s'} · private storage</div></div><div class="panel-head-actions"><input id="file-search" class="text-input" style="width:170px;min-height:30px;padding:6px 9px;font-size:10px" placeholder="Search files…" value="${esc(fileSearch)}"><button class="icon-button" data-action="refresh-page" title="Refresh">${icon('refresh')}</button></div></div>
        <div class="panel-body">${selected.length?`<div class="file-grid">${selected.map(f=>`<article class="file-card"><div class="file-card-head"><span class="file-type">${esc((f.extension||'FILE').toUpperCase())}</span><button class="icon-action" title="File actions" data-action="file-actions" data-id="${esc(f.id)}">${icon('more-horizontal')}</button></div><h4 title="${esc(f.name)}">${esc(f.name)}</h4><p>${fmtBytes(f.size_bytes)} · ${esc(f.category||'personal').replaceAll('_',' ')}</p><div class="file-card-foot"><span class="tiny muted">${fmtDate(f.created_at)}</span><div><button class="icon-action" title="Download" data-action="file-download" data-id="${esc(f.id)}">${icon('download')}</button><button class="icon-action" title="Rename" data-action="file-rename" data-id="${esc(f.id)}">${icon('edit')}</button><button class="icon-action" title="Delete" data-action="file-delete" data-id="${esc(f.id)}">${icon('trash')}</button></div></div></article>`).join('')}</div>`:emptyState('folder','No files in this view','Upload a document or image to start organising your work.','Upload files','choose-upload')}</div>
        <div class="panel-body" style="border-top:1px solid var(--line)"><label class="drop-zone" id="file-drop-zone" for="file-upload-input">${icon('cloud-upload')}<strong>Drop files here or browse</strong><span>PDF, TXT, MD, Office files, images, audio and video</span><input id="file-upload-input" type="file" multiple hidden></label></div>
       </section></div></div>`;
+    enhanceFilesView(root,selected);
+  }
+  function fileIsStarred(id){
+    return (prefs.starredFiles||[]).includes(id);
+  }
+  function enhanceFilesView(root,rows){
+    const panel=root.querySelector('.file-manager-layout > section');
+    const grid=panel?.querySelector('.file-grid');
+    const head=panel?.querySelector('.panel-header');
+    if(!panel||!head)return;
+    const toolbar=document.createElement('div');
+    toolbar.className='files-workspace-toolbar';
+    toolbar.innerHTML='<div class="files-view-controls"><button type="button" data-action="files-view" data-view="grid" class="'+(fileView==='grid'?'active':'')+'">Grid</button><button type="button" data-action="files-view" data-view="list" class="'+(fileView==='list'?'active':'')+'">List</button><button type="button" data-action="files-view" data-view="gallery" class="'+(fileView==='gallery'?'active':'')+'">Gallery</button></div><div class="files-bulk-controls"><button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'')+'</div>';
+    head.after(toolbar);
+    if(grid){
+      grid.classList.add('files-view-'+fileView);
+      grid.querySelectorAll('.file-card').forEach(card=>{
+        const more=card.querySelector('[data-action="file-actions"]');
+        const id=more?.dataset.id;
+        if(!id)return;
+        const top=card.querySelector('.file-card-head');
+        if(top&&!top.querySelector('[data-file-select]')){
+          const check=document.createElement('input');check.type='checkbox';check.dataset.fileSelect=id;check.setAttribute('aria-label','Select file');check.checked=fileSelected.has(id);top.prepend(check);
+        }
+        if(top&&!top.querySelector('[data-action="file-star"]')){
+          const star=document.createElement('button');star.type='button';star.className='icon-action';star.dataset.action='file-star';star.dataset.id=id;star.title=fileIsStarred(id)?'Remove from Starred':'Add to Starred';star.textContent=fileIsStarred(id)?'★':'☆';top.insertBefore(star,more);
+        }
+        const title=card.querySelector('h4');
+        if(title&&!title.querySelector('[data-action="file-preview"]')){
+          const open=document.createElement('button');open.type='button';open.dataset.action='file-preview';open.dataset.id=id;open.className='files-preview-title';open.textContent=title.textContent;title.replaceWith(open);
+        }
+        const foot=card.querySelector('.file-card-foot > div');
+        if(foot&&!foot.querySelector('[data-action="file-preview"]')){
+          const preview=document.createElement('button');preview.type='button';preview.className='icon-action';preview.dataset.action='file-preview';preview.dataset.id=id;preview.title='Preview';preview.textContent='↗';foot.prepend(preview);
+        }
+      });
+    }
+  }
+  async function previewInspiroFile(id){
+    try{
+      const files=await loadFiles();
+      const file=files.find(x=>x.id===id)||local.files.find(x=>x.id===id);
+      if(!file)throw new Error('File not found.');
+      let url='';
+      if(isLive()){
+        const {data,error}=await supa.storage.from('file-manager').createSignedUrl(file.storage_path,300);
+        if(error)throw error;url=data.signedUrl;
+      }else if(file.data_url)url=file.data_url;
+      else url=URL.createObjectURL(new Blob([file.content||file.content_text||''],{type:file.mime_type||'application/octet-stream'}));
+      const type=file.mime_type||'application/octet-stream';
+      let content='';
+      if(type.startsWith('image/'))content='<img class="files-preview-image" src="'+esc(url)+'" alt="'+esc(file.name)+'">';
+      else if(type==='application/pdf'||file.extension==='pdf')content='<iframe class="files-preview-frame" src="'+esc(url)+'" title="'+esc(file.name)+'"></iframe>';
+      else content='<div class="files-preview-other"><strong>'+esc(file.name)+'</strong><p>Preview is not available for this file type.</p><a href="'+esc(url)+'" target="_blank" rel="noopener">Open file</a></div>';
+      modal('Preview · '+file.name,'<div class="files-preview">'+content+'</div>',{wide:true,footer:'<button class="button button-secondary" data-action="close-modal">Close</button><button class="button button-primary" data-action="file-download" data-id="'+esc(id)+'">Download</button>'});
+    }catch(error){toast(error.message,'error');}
+  }
+  async function deleteSelectedInspiroFiles(){
+    const ids=[...fileSelected];if(!ids.length)return;
+    if(!confirm('Delete '+ids.length+' selected file(s)?'))return;
+    try{
+      if(isLive()){
+        const {data,error}=await supa.from('file_manager_files').select('id,storage_path').eq('owner_id',userId()).in('id',ids);
+        if(error)throw error;
+        const rows=data||[],paths=rows.map(row=>row.storage_path).filter(Boolean);
+        if(paths.length){const removed=await supa.storage.from('file-manager').remove(paths);if(removed.error)throw removed.error;}
+        if(rows.length){const deleted=await supa.from('file_manager_files').delete().eq('owner_id',userId()).in('id',rows.map(row=>row.id));if(deleted.error)throw deleted.error;}
+      }else{local.files=local.files.filter(file=>!ids.includes(file.id));saveLocal();}
+      fileSelected.clear();await renderPage();toast('Selected files deleted.');
+    }catch(error){toast(error.message,'error');}
   }
   function categoryForFile(name){
     const lower=name.toLowerCase(),ext=lower.split('.').pop();if(/notebook|study note/.test(lower))return'notebook_notes';if(/prompt|assistant|ai_work/.test(lower))return'ai_work';if(/school|homework|assignment|classwork|exam|worksheet|project|circular|notice/.test(lower))return'school_work';if(['jpg','jpeg','png','gif','webp','svg','bmp','tif','tiff'].includes(ext))return'images';if(ext==='dmg')return'system_files';if(['pdf','txt','md','doc','docx','xls','xlsx','ppt','pptx','csv'].includes(ext))return'documents';return'personal';
@@ -1968,8 +2042,8 @@
     currentChatMessages=messages;
     root.innerHTML=`<div class="page-wrap">${pageHeading('Messages','Stay in touch with classmates, teachers and study groups.',`<button class="button button-primary" data-action="create-chat">${icon('plus')} New conversation</button>`)}<div class="section-tabs"><button class="section-tab active" data-action="navigate-page" data-page="messages">${icon('messages-square')} Messages</button><button class="section-tab" data-action="navigate-page" data-page="calls">${icon('video')} Calls</button></div>
       ${errorText?`<div class="key-warning" style="margin-bottom:12px">Messages could not load: ${esc(errorText)}. Verify the existing <span class="mono">chats</span> and <span class="mono">messages</span> tables and their participant RLS policies.</div>`:''}
-      <section class="panel messages-layout"><div class="conversation-list"><div class="tabs"><button class="tab ${chatFilter==='classmate'?'active':''}" data-action="chat-filter" data-filter="classmate">Classmates</button><button class="tab ${chatFilter==='teacher'?'active':''}" data-action="chat-filter" data-filter="teacher">Teachers</button><button class="tab ${chatFilter==='group'?'active':''}" data-action="chat-filter" data-filter="group">Groups</button></div>${filtered.map(c=>`<button class="conversation-item ${c.id===selectedChat?'active':''}" data-action="open-chat" data-id="${esc(c.id)}"><span class="conversation-avatar">${initials(c.chat_name)}</span><span style="min-width:0"><strong>${esc(c.chat_name)}</strong><small>${esc(c.chat_type||'conversation')}</small></span></button>`).join('')||`<div class="empty-state" style="padding:24px 10px"><div class="empty-state-icon">${icon('messages-square')}</div><h3>No conversations</h3><p>Create a conversation to start messaging.</p><button class="button button-secondary button-small" data-action="create-chat">New conversation</button></div>`}</div>
-      <div class="conversation-view">${active?`<div class="conversation-view-head"><div><strong>${esc(active.chat_name)}</strong><div class="tiny muted" style="margin-top:3px">${esc(active.chat_type||'conversation')}</div></div><button class="icon-button" data-action="refresh-page" title="Refresh messages">${icon('refresh')}</button></div><div class="conversation-messages" id="conversation-messages">${messages.map(m=>renderChatMessage(m,messages)).join('')||'<div class="messages-placeholder">No messages yet. Start the conversation below.</div>'}</div>${messageReplyTo?`<div class="message-reply-banner"><span>Replying to <strong>${esc(messageReplyTo.text||'message')}</strong></span><button type="button" class="text-button" data-action="cancel-message-reply">Cancel</button></div>`:''}<div class="message-composer"><input id="message-input" class="text-input" placeholder="Write a message…"><button class="button button-primary button-small" data-action="send-message" data-id="${esc(active.id)}">${icon('send')} Send</button></div>`:`<div class="messages-placeholder">${errorText?'The conversation list could not be loaded.':'Select a conversation or create a new one.'}</div>`}</div></section></div>`;
+      <section class="panel messages-layout"><div class="conversation-list"><input id="chat-search" class="text-input message-search-input" placeholder="Search conversations…" aria-label="Search conversations"><div class="tabs"><button class="tab ${chatFilter==='classmate'?'active':''}" data-action="chat-filter" data-filter="classmate">Classmates</button><button class="tab ${chatFilter==='teacher'?'active':''}" data-action="chat-filter" data-filter="teacher">Teachers</button><button class="tab ${chatFilter==='group'?'active':''}" data-action="chat-filter" data-filter="group">Groups</button></div>${filtered.map(c=>`<button class="conversation-item ${c.id===selectedChat?'active':''}" data-action="open-chat" data-id="${esc(c.id)}"><span class="conversation-avatar">${initials(c.chat_name)}</span><span style="min-width:0"><strong>${esc(c.chat_name)}</strong><small>${esc(c.chat_type||'conversation')}</small></span></button>`).join('')||`<div class="empty-state" style="padding:24px 10px"><div class="empty-state-icon">${icon('messages-square')}</div><h3>No conversations</h3><p>Create a conversation to start messaging.</p><button class="button button-secondary button-small" data-action="create-chat">New conversation</button></div>`}</div>
+      <div class="conversation-view">${active?`<div class="conversation-view-head"><div><strong>${esc(active.chat_name)}</strong><div class="tiny muted" style="margin-top:3px">${esc(active.chat_type||'conversation')}</div></div><input id="message-search" class="text-input message-search-input" placeholder="Find in chat…" aria-label="Find in conversation"><button class="icon-button" data-action="refresh-page" title="Refresh messages">${icon('refresh')}</button></div><div class="conversation-messages" id="conversation-messages">${messages.map(m=>renderChatMessage(m,messages)).join('')||'<div class="messages-placeholder">No messages yet. Start the conversation below.</div>'}</div>${messageReplyTo?`<div class="message-reply-banner"><span>Replying to <strong>${esc(messageReplyTo.text||'message')}</strong></span><button type="button" class="text-button" data-action="cancel-message-reply">Cancel</button></div>`:''}<div class="message-composer"><input id="message-input" class="text-input" placeholder="Write a message…"><button class="button button-secondary button-small" data-action="message-attach-file" title="Attach a school-shared file">📎 ${pendingMessageAttachments.length||0} </button><button class="button button-primary button-small" data-action="send-message" data-id="${esc(active.id)}">${icon('send')} Send</button></div>`:`<div class="messages-placeholder">${errorText?'The conversation list could not be loaded.':'Select a conversation or create a new one.'}</div>`}</div></section></div>`;
     const messageRoot=$('#conversation-messages');if(messageRoot)messageRoot.scrollTop=messageRoot.scrollHeight;
     if(active&&isLive())subscribeToChat(active.id);
     else unsubscribeFromChat();
@@ -1978,23 +2052,60 @@
     const mine=m.sender_id===userId();
     const parent=allMessages.find(item=>item.id===m.reply_to_message_id);
     const reply=parent?'<div class="message-reply-quote">↳ '+esc(parent.text||'Message').slice(0,160)+'</div>':'';
-    return `<div class="message-line ${mine?'mine':''}"><div class="conversation-avatar">${mine?initials(userName()):'•'}</div><div class="bubble">${reply}${esc(m.text||'').replace(/\n/g,'<br>')}<div class="message-bubble-meta"><small>${fmtTime(m.created_at)} ${m.edited_at?'· edited':''}</small><button class="text-button" type="button" data-action="reply-to-message" data-id="${esc(m.id)}">Reply</button></div></div></div>`;
+    const deleted=!!m.deleted_at;
+    const reactions=m.reactions&&typeof m.reactions==='object'?m.reactions:{};
+    const reactionButtons=['👍','❤️','😂'].map(emoji=>'<button class="message-reaction" type="button" data-action="message-react" data-id="'+esc(m.id)+'" data-reaction="'+emoji+'">'+emoji+' '+(Array.isArray(reactions[emoji])?reactions[emoji].length:0)+'</button>').join('');
+    const controls=mine&&!deleted?'<button class="text-button" type="button" data-action="message-edit" data-id="'+esc(m.id)+'">Edit</button><button class="text-button" type="button" data-action="message-delete" data-id="'+esc(m.id)+'">Delete</button>':'';
+    const attachmentMarkup=(Array.isArray(m.attachments)?m.attachments:[]).map(file=>'<button class="message-attachment" type="button" data-action="open-message-attachment" data-file-id="'+esc(file.file_id)+'">📎 '+esc(file.name||'Shared file')+'</button>').join('');
+    const body=deleted?'<em class="message-deleted">This message was deleted.</em>':reply+esc(m.text||'').replace(/\n/g,'<br>')+(attachmentMarkup?'<div class="message-attachments">'+attachmentMarkup+'</div>':'');
+    const meta=deleted?'':'<button class="text-button" type="button" data-action="reply-to-message" data-id="'+esc(m.id)+'">Reply</button>'+controls;
+    return '<div class="message-line '+(mine?'mine':'')+'" data-message-id="'+esc(m.id)+'"><div class="conversation-avatar">'+(mine?initials(userName()):'•')+'</div><div class="bubble">'+body+'<div class="message-bubble-meta"><small>'+fmtTime(m.created_at)+(m.edited_at?' · edited':'')+'</small>'+meta+'</div>'+(deleted?'':'<div class="message-reactions">'+reactionButtons+'</div>')+'</div></div>';
   }
   function subscribeToChat(chatId){
     if(!supa||!isLive())return;unsubscribeFromChat();
     try{messageChannel=supa.channel(`inspiro-chat-${chatId}`).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:`chat_id=eq.${chatId}`},async()=>{if(currentPage==='messages'&&selectedChat===chatId){clearApiReadCache();await renderPage();}}).subscribe();}catch(error){console.warn('Realtime subscription unavailable:',error);}
   }
   function unsubscribeFromChat(){if(messageChannel&&supa){try{supa.removeChannel(messageChannel);}catch{}messageChannel=null;}}
-  async function sendChatMessage(chatId,text,replyToId=null){
-    const clean=text.trim();if(!clean)return;
+  async function sendChatMessage(chatId,text,replyToId=null,attachmentIds=[]){
+    const clean=text.trim();if(!clean&&!attachmentIds.length)return;
+    let attachments=[];
+    if(attachmentIds.length){
+      let files=[];
+      if(isLive()){
+        const {data,error}=await supa.from('file_manager_files').select('id,name,visibility').in('id',attachmentIds).eq('visibility','school');
+        if(error)throw error;files=data||[];
+      }else files=(local.files||[]).filter(file=>attachmentIds.includes(file.id));
+      if(files.length!==attachmentIds.length)throw new Error('Only files shared with the school can be attached to a conversation.');
+      attachments=files.map(file=>({file_id:file.id,name:file.name}));
+    }
     if(isLive()){
-      const payload={chat_id:chatId,sender_id:userId(),text:clean};if(replyToId)payload.reply_to_message_id=replyToId;
+      const payload={chat_id:chatId,sender_id:userId(),text:clean||'Shared a file.'};if(attachments.length)payload.attachments=attachments;if(replyToId)payload.reply_to_message_id=replyToId;
       const {error}=await supa.from('messages').insert(payload);if(error)throw error;
     }else{
       local.messages[chatId]=local.messages[chatId]||[];
-      local.messages[chatId].push({id:uid(),chat_id:chatId,sender_id:userId(),text:clean,reply_to_message_id:replyToId,created_at:nowIso()});saveLocal();
+      local.messages[chatId].push({id:uid(),chat_id:chatId,sender_id:userId(),text:clean,attachments,reply_to_message_id:replyToId,created_at:nowIso()});saveLocal();
     }
-    messageReplyTo=null;await renderPage();
+    messageReplyTo=null;pendingMessageAttachments=[];await renderPage();
+  }
+  async function openMessageFilePicker(){
+    let files=[];
+    if(isLive()){
+      const all=await loadFiles();files=all.filter(file=>file.visibility==='school');
+    }else files=(local.files||[]).filter(file=>file.visibility==='school'||!file.visibility);
+    if(!files.length){toast('No school-shared files are available to attach. Upload or share a school file in Files first.','info');return;}
+    const rows=files.map(file=>'<label class="message-file-option"><input type="checkbox" data-message-file="'+esc(file.id)+'" '+(pendingMessageAttachments.includes(file.id)?'checked':'')+'><span><strong>'+esc(file.name)+'</strong><small>'+esc(file.extension||file.mime_type||'File')+' · '+fmtBytes(file.size_bytes||0)+'</small></span></label>').join('');
+    modal('Attach from Files','<div class="message-file-picker">'+rows+'</div>',{footer:'<button class="button button-secondary" data-action="close-modal">Cancel</button><button class="button button-primary" data-action="confirm-message-attachments">Attach selected</button>'});
+  }
+  async function openMessageAttachment(fileId){
+    if(!isLive()){
+      const file=(local.files||[]).find(item=>item.id===fileId);if(file?.data_url){window.open(file.data_url,'_blank','noopener,noreferrer');return}
+      throw new Error('This demo attachment is not available.');
+    }
+    const {data,error}=await supa.from('file_manager_files').select('storage_path,visibility').eq('id',fileId).eq('visibility','school').single();
+    if(error)throw error;
+    const signed=await supa.storage.from('file-manager').createSignedUrl(data.storage_path,300);
+    if(signed.error)throw signed.error;
+    window.open(signed.data.signedUrl,'_blank','noopener,noreferrer');
   }
   async function createChat(name,type){
     const clean=name.trim();if(!clean)throw new Error('Enter a conversation name.');
@@ -2269,6 +2380,12 @@
         case'create-folder':openCreateFolderModal();break;
         case'choose-upload':$('#file-upload-input')?.click();break;
         case'file-filter':fileFilter=target.dataset.filter;currentFolder=null;await renderPage();break;
+        case'files-view':fileView=target.dataset.view;await renderPage();break;
+        case'file-star':{const stars=new Set(prefs.starredFiles||[]);if(stars.has(id))stars.delete(id);else stars.add(id);prefs.starredFiles=[...stars];persistPrefs();await renderPage();break;}
+        case'file-preview':await previewInspiroFile(id);break;
+        case'files-select-all':{const ids=[...$('.file-card [data-file-select]')].map(x=>x.dataset.fileSelect);if(ids.length&&ids.every(x=>fileSelected.has(x)))ids.forEach(x=>fileSelected.delete(x));else ids.forEach(x=>fileSelected.add(x));await renderPage();break;}
+        case'files-download-selected':for(const fileId of fileSelected)await downloadFile(fileId);break;
+        case'files-delete-selected':await deleteSelectedInspiroFiles();break;
         case'open-folder':currentFolder=id;await renderPage();break;
         case'root-folder':currentFolder=null;await renderPage();break;
         case'file-download':closeModal();await downloadFile(id);break;
@@ -2279,9 +2396,39 @@
         case'chat-filter':chatFilter=target.dataset.filter;selectedChat=null;await renderPage();break;
         case'open-chat':selectedChat=id;messageReplyTo=null;await renderPage();break;
         case'reply-to-message':{const found=currentChatMessages.find(message=>message.id===id);if(found){messageReplyTo=found;await renderPage();$('#message-input')?.focus();}break;}
+        case'message-edit':{
+          const message=currentChatMessages.find(item=>item.id===id);
+          if(!message||message.sender_id!==userId())throw new Error('You can edit only your own messages.');
+          const edited=prompt('Edit message',message.text||'');
+          if(edited!==null&&edited.trim()){
+            if(isLive()){const {error}=await supa.from('messages').update({text:edited.trim(),edited_at:nowIso()}).eq('id',id).eq('sender_id',userId());if(error)throw error;}
+            else{message.text=edited.trim();message.edited_at=nowIso();saveLocal();}
+            await renderPage();
+          }break;
+        }
+        case'message-delete':{
+          const message=currentChatMessages.find(item=>item.id===id);
+          if(!message||message.sender_id!==userId())throw new Error('You can delete only your own messages.');
+          if(confirm('Delete this message?')){
+            if(isLive()){const {error}=await supa.from('messages').update({deleted_at:nowIso()}).eq('id',id).eq('sender_id',userId());if(error)throw error;}
+            else{message.deleted_at=nowIso();saveLocal();}
+            await renderPage();
+          }break;
+        }
+        case'message-react':{
+          const message=currentChatMessages.find(item=>item.id===id);if(!message)throw new Error('Message not found.');
+          const emoji=target.dataset.reaction,reactions={...(message.reactions||{})},users=Array.isArray(reactions[emoji])?[...reactions[emoji]]:[];
+          const at=users.indexOf(userId());if(at>=0)users.splice(at,1);else users.push(userId());
+          if(users.length)reactions[emoji]=users;else delete reactions[emoji];
+          if(isLive()){const {error}=await supa.from('messages').update({reactions}).eq('id',id);if(error)throw error;}
+          message.reactions=reactions;if(!isLive())saveLocal();await renderPage();break;
+        }
         case'cancel-message-reply':messageReplyTo=null;await renderPage();break;
         case'create-chat':openCreateChatModal();break;
-        case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null);break;}
+        case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null,pendingMessageAttachments);break;}
+        case'message-attach-file':await openMessageFilePicker();break;
+        case'confirm-message-attachments':pendingMessageAttachments=$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
+        case'open-message-attachment':await openMessageAttachment(target.dataset.fileId);break;
         case'settings-tab':settingsTab=target.dataset.tab;await renderPage();break;
         case'pick-profile-photo':$('#profile-photo-input')?.click();break;
         case'remove-profile-photo':delete prefs.profilePhotoDataUrl;persistPrefs();updateUserChrome();await renderPage();toast('Profile picture removed.');break;
@@ -2471,12 +2618,18 @@
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
     if(event.target.id==='ai-file-input'){try{await handleAiFileSelection(event.target);}catch(error){toast(error.message||'Could not add study files.','error');}}
-    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.matches('[data-file-select]')){
+      const id=event.target.dataset.fileSelect;if(event.target.checked)fileSelected.add(id);else fileSelected.delete(id);
+      const controls=$('.files-bulk-controls');if(controls){controls.innerHTML='<button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'');}
+    }
     if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
   }
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
-    if(event.target.id==='file-search'||event.target.id==='student-directory-search')handleChanges(event);
+    if(event.target.id==='file-search'||event.target.id==='student-directory-search'||event.target.matches('[data-file-select]'))handleChanges(event);
+    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){

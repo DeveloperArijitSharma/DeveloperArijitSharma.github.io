@@ -78,16 +78,18 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
 
     await page.locator('#demo-enter').click();
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
-    await page.waitForFunction(() => document.querySelector('#page-content .page-heading h1')?.textContent === 'Overview');
+    await page.waitForFunction(() => document.querySelector('#page-content h1')?.textContent === 'Overview');
 
-    assert.equal(await page.locator('#environment-tag').innerText(), 'v5.0.0');
+    assert.equal(await page.locator('#environment-tag').innerText(), 'v6.0.0');
 
     const pages = [
       ['overview', 'Overview'],
       ['ai-tools', 'AI study tools'],
       ['notebooks', 'Notebooks'],
       ['classwork', 'Classrooms'],
-      ['files', 'File Manager'],
+      ['tasks', 'Inspiro Tasks'],
+      ['files', 'Files'],
+      ['calendar', 'Inspiro Calendar'],
       ['messages', 'Messages'],
       ['mail', 'School Mail'],
       ['announcements', 'Announcements'],
@@ -102,9 +104,9 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
       await page.locator(`.nav-item[data-page="${pageId}"]`).click();
       await page.waitForFunction(() => {
         const root = document.querySelector('#page-content');
-        return root && !root.querySelector('.page-loading') && !!root.querySelector('.page-heading h1');
+        return root && !root.querySelector('.page-loading') && !!root.querySelector('h1');
       }, null, { timeout: 15000 });
-      const actualHeading = await page.locator('#page-content .page-heading h1').innerText();
+      const actualHeading = await page.locator('#page-content h1').innerText();
       assert.equal(actualHeading, expectedHeading, `the ${pageId} page should render`);
     }
 
@@ -115,7 +117,7 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
       await page.locator('.nav-item[data-page="' + pageId + '"]').click();
       await page.waitForFunction(() => {
         const root = document.querySelector('#page-content');
-        return root && !root.querySelector('.page-loading') && !!root.querySelector('.page-heading h1');
+        return root && !root.querySelector('.page-loading') && !!root.querySelector('h1');
       }, null, { timeout: 15000 });
       for (const width of auditWidths) {
         await page.setViewportSize({ width, height: 900 });

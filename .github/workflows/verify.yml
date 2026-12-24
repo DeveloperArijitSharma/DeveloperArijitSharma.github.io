@@ -19,8 +19,8 @@ jobs:
         with:
           node-version: 22
       - name: Check application JavaScript syntax
-        run: node --check app.js
+        run: node --check app.js && node --check tasks.js && node --check calendar.js
       - name: Check Electron main and preload syntax
         run: node --check electron/main.cjs && node --check electron/preload.cjs
       - name: Run release contract tests
-        run: node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs
+        run: node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs tests/lodha-inspiro-6.0.0-tasks.test.mjs tests/lodha-inspiro-6.0.0-calendar.test.mjs tests/lodha-inspiro-6.0.0-files-messages.test.mjs tests/lodha-inspiro-6.0.0-message-attachments.test.mjs

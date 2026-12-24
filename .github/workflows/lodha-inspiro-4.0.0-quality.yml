@@ -23,8 +23,10 @@ jobs:
       - name: Validate JavaScript syntax and release contracts
         run: |
           node --check app.js
+          node --check tasks.js
+          node --check calendar.js
           node --check config.js
-          node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs
+          node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs tests/lodha-inspiro-6.0.0-tasks.test.mjs tests/lodha-inspiro-6.0.0-calendar.test.mjs tests/lodha-inspiro-6.0.0-files-messages.test.mjs tests/lodha-inspiro-6.0.0-message-attachments.test.mjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save --no-package-lock playwright
@@ -33,7 +35,7 @@ jobs:
         run: node --test tests/lodha-inspiro-4.2.0-browser-smoke.test.mjs
       - name: Check release marker, browser-safe config and role policy
         run: |
-          grep -q "APP_VERSION = '5.0.0'" app.js
-          grep -q "app.js?v=5.0.0" index.html
+          grep -q "APP_VERSION = '6.0.0'" app.js
+          grep -q "app.js?v=6.0.0" index.html
           ! grep -Eiq 'service[_-]?role[[:space:]]*[:=]|sb_secret_[A-Za-z0-9_-]+' config.js
           ! grep -Eiq "auth\.jwt\(\).*user_metadata" database/lodha-inspiro-4.0.0-storage-role-security.sql
