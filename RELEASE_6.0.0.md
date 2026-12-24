@@ -40,3 +40,6 @@ This is the first 6.0.0 milestone focused on Tasks. Calendar and Messages redesi
 - Edit and soft-delete controls for the sender's own messages, using the existing edited_at and deleted_at fields.
 - Existing conversation types, reply threads, real-time refresh and call area are retained.
 - Message attachment sharing is not included in this milestone because the current repository does not expose a verified attachment/participant policy for the existing chats schema.
+
+- Messages can attach existing school-shared Files; recipients open them using the existing private storage bucket permissions.
+- A small SQL migration adds the message attachments array while preserving existing conversation-level security.
