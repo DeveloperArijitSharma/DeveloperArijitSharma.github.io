@@ -24,8 +24,9 @@ jobs:
         run: |
           node --check app.js
           node --check tasks.js
+          node --check calendar.js
           node --check config.js
-          node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs tests/lodha-inspiro-6.0.0-tasks.test.mjs
+          node --test tests/lodha-inspiro-4.7.0-contracts.test.mjs tests/lodha-inspiro-6.0.0-tasks.test.mjs tests/lodha-inspiro-6.0.0-calendar.test.mjs
       - name: Install browser test dependencies
         run: |
           npm install --no-save --no-package-lock playwright
