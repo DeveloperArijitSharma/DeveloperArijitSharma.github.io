@@ -84,12 +84,18 @@ function editor(s){
 }
 function listEditor(s){const l=s.listEditor||{};return '<div class="in-task-backdrop" data-backdrop="list"><form class="in-task-modal" data-list-form><header><div><small>MY LISTS</small><h2>'+(l.id?'Edit list':'Create a list')+'</h2></div><button type="button" data-close="list">×</button></header><label>List name<input name="name" required maxlength="60" value="'+esc(l.name||'')+'"></label><label>List colour<input name="color" type="color" value="'+esc(l.color||'#16845d')+'"></label><footer>'+(l.id?'<button type="button" class="in-task-danger" data-delete-list="'+esc(l.id)+'">Delete list</button>':'')+'<button type="button" class="in-task-secondary" data-close="list">Cancel</button><button class="in-task-primary">Save list</button></footer></form></div>'}
 function subEditor(){return '<div class="in-task-backdrop" data-backdrop="sub"><form class="in-task-modal" data-sub-form><header><h2>Add subtask</h2><button type="button" data-close="sub">×</button></header><label>Subtask title<input name="title" required maxlength="140"></label><footer><button type="button" data-close="sub">Cancel</button><button class="in-task-primary">Add subtask</button></footer></form></div>'}
-function bind(s){
- const r=s.root;if(r.dataset.tasksBound)return;r.dataset.tasksBound='1';
- r.addEventListener('click',e=>click(s,e));r.addEventListener('submit',e=>submit(s,e));r.addEventListener('change',e=>{if(e.target.matches('[data-sort]')){s.sort=e.target.value;draw(s)}});r.addEventListener('input',e=>{if(e.target.matches('[data-search]')){s.query=e.target.value;drawSearch(s)}});
- r.addEventListener('dragstart',e=>{const a=e.target.closest('[data-drop]');if(a){s.drag=a.dataset.drop;e.dataTransfer.effectAllowed='move'}});r.addEventListener('dragover',e=>{if(e.target.closest('[data-drop]'))e.preventDefault()});r.addEventListener('drop',e=>drop(s,e));
- window.addEventListener('online',()=>{if(cloud(s))sync(s).then(()=>load(s)).catch(x=>{s.error=x.message;draw(s)})});
+function bind(root){
+ if(root.dataset.tasksBound)return;root.dataset.tasksBound='1';
+ root.addEventListener('click',e=>{const s=stateFor(root);if(s)click(s,e)});
+ root.addEventListener('submit',e=>{const s=stateFor(root);if(s)submit(s,e)});
+ root.addEventListener('change',e=>{const s=stateFor(root);if(s&&e.target.matches('[data-sort]')){s.sort=e.target.value;draw(s)}});
+ root.addEventListener('input',e=>{const s=stateFor(root);if(s&&e.target.matches('[data-search]')){s.query=e.target.value;drawSearch(s)}});
+ root.addEventListener('dragstart',e=>{const s=stateFor(root),a=e.target.closest('[data-drop]');if(s&&a){s.drag=a.dataset.drop;e.dataTransfer.effectAllowed='move'}});
+ root.addEventListener('dragover',e=>{if(e.target.closest('[data-drop]'))e.preventDefault()});
+ root.addEventListener('drop',e=>{const s=stateFor(root);if(s)drop(s,e)});
+ window.addEventListener('online',()=>{const s=stateFor(root);if(s&&cloud(s))sync(s).then(()=>load(s)).catch(x=>{s.error=x.message;draw(s)})});
 }
+function stateFor(root){return root.__inspiroTasksState||null}
 function drawSearch(s){const q=s.query.toLowerCase();s.root.querySelectorAll('.in-task-card').forEach(card=>{const t=s.tasks.find(x=>x.id===card.dataset.drop);card.hidden=!!q&&!(t.title+' '+(t.notes||'')+' '+(t.tags||[]).join(' ')).toLowerCase().includes(q)})}
 async function click(s,e){
  const back=e.target.classList&&e.target.classList.contains('in-task-backdrop')?e.target:null;
@@ -140,6 +146,6 @@ async function deleteList(s,id){if(!confirm('Delete this list? Its tasks will mo
 async function openFile(s,id){const f=s.files.find(x=>x.id===id);if(!f)throw Error('File not found.');const r=await s.ctx.client.storage.from('file-manager').createSignedUrl(f.storage_path,120);if(r.error)throw r.error;window.open(r.data.signedUrl,'_blank','noopener,noreferrer')}
 async function drop(s,e){if(!s.drag)return;const target=e.target.closest('[data-drop]');if(!target||target.dataset.drop===s.drag)return;e.preventDefault();const arr=filtered(s),a=arr.findIndex(x=>x.id===s.drag),b=arr.findIndex(x=>x.id===target.dataset.drop);if(a<0||b<0)return;const item=arr.splice(a,1)[0];arr.splice(b,0,item);for(let i=0;i<arr.length;i++){arr[i].sort_order=i;await write(s,'inspiro_tasks',arr[i])}s.drag=null;persist(s);draw(s)}
 async function checkDue(s){if(!('Notification'in window)||Notification.permission!=='granted')return;for(const t of s.tasks){if(t.completed||!t.due_at||t.due_notification_sent_at||new Date(t.due_at)>new Date())continue;new Notification('Inspiro Tasks',{body:t.title,tag:'in-tasks-'+t.id});t.due_notification_sent_at=new Date().toISOString();if(cloud(s))await write(s,'inspiro_tasks',t)}persist(s)}
-function mount(root,ctx){const s={root,ctx:ctx||{},lists:[],tasks:[],files:[],attachments:[],assignments:[],submitted:new Set(),pending:[],view:'today',query:'',sort:'due',tag:'',expanded:new Set(),editor:null,listEditor:null,subParent:null,undo:null,info:'',error:'',loading:true,cloudBroken:false};activeRoot=root;activeState=s;bind(s);loadCache(s);load(s);if(!reminderTimer)reminderTimer=setInterval(()=>{if(activeState)checkDue(activeState).catch(()=>{})},60000)}
+function mount(root,ctx){const s={root,ctx:ctx||{},lists:[],tasks:[],files:[],attachments:[],assignments:[],submitted:new Set(),pending:[],view:'today',query:'',sort:'due',tag:'',expanded:new Set(),editor:null,listEditor:null,subParent:null,undo:null,info:'',error:'',loading:true,cloudBroken:false};activeRoot=root;activeState=s;root.__inspiroTasksState=s;bind(root);loadCache(s);load(s);if(!reminderTimer)reminderTimer=setInterval(()=>{if(activeState)checkDue(activeState).catch(()=>{})},60000)}
 window.InspiroTasks={mount};
 })();
