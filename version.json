@@ -13,7 +13,9 @@
     "Responsive layouts follow the existing Lodha Inspiro green, light and dark design system.",
     "Local-first task cache and queued offline changes; cloud synchronisation activates after the database migration is applied.",
     "Existing Planner reminders and other workspace pages remain available.",
-    "Adds Inspiro Calendar with month, week, day, agenda and year views, personal/school events, recurring schedules, and Classroom/Tasks deadline overlays."
+    "Adds Inspiro Calendar with month, week, day, agenda and year views, personal/school events, recurring schedules, and Classroom/Tasks deadline overlays.",
+    "Files adds Recents, Starred, Grid/List/Gallery views, previews and multi-select actions.",
+    "Messages adds conversation search, message search, quick reactions and own-message editing and soft deletion."
   ],
   "baseBranch": "main",
   "releaseBranch": "release/6.0.0-tasks"
