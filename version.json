@@ -1,17 +1,19 @@
 {
   "name": "Lodha Inspiro Web",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "source": "Lodha-Inspiro Web",
-  "githubBranch": "release/5.0.0-performance",
-  "releaseDate": "2026-12-22",
+  "githubBranch": "release/6.0.0-tasks",
+  "releaseDate": "2026-12-24",
   "releaseNotes": [
-    "5.0.0: loads Supabase only when restoring an existing cloud session or when the user starts cloud sign-in.",
-    "5.0.0: makes the service worker cache-first for local application assets and avoids background re-downloads on cached visits.",
-    "5.0.0: adds a small, short-lived, user-scoped in-memory cache for Supabase reads and writes IndexedDB snapshots without blocking the response.",
-    "5.0.0: deduplicates auth bootstrap, avoids unnecessary realtime refresh work and reduces reminder/alarm polling.",
-    "5.0.0: automatically reduces decorative motion, blur and shadows on slow networks, low-memory/low-core devices and reduced-motion settings.",
-    "Preserves the existing application pages, navigation, cloud data model and desktop wrapper."
+    "6.0.0 first feature milestone: adds Inspiro Tasks as a dedicated workspace application.",
+    "Smart lists: Today, Scheduled, All, Flagged, Completed and Assigned to Me.",
+    "Custom lists with colours, task notes, due dates, priority, flags, tags and subtasks.",
+    "Recurring tasks, undo for recent task changes, and optional browser deadline notifications.",
+    "Tasks can attach documents from the existing Files workspace.",
+    "Responsive layouts follow the existing Lodha Inspiro green, light and dark design system.",
+    "Local-first task cache and queued offline changes; cloud synchronisation activates after the database migration is applied.",
+    "Existing Planner reminders and other workspace pages remain available."
   ],
   "baseBranch": "main",
-  "releaseBranch": "release/5.0.0-performance"
+  "releaseBranch": "release/6.0.0-tasks"
 }
