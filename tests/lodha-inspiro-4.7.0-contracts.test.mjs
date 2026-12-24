@@ -15,7 +15,7 @@ test('release metadata and visible version agree', async () => {
   assert.equal(meta.version, '6.0.0');
   assert.match(app, /APP_VERSION\s*=\s*'6\.0\.0'/);
   assert.match(html, /Student Workspace · v6\.0\.0/);
-  assert.match(sw, /lodha-inspiro-shell-v600-tasks1/);
+  assert.match(sw, /lodha-inspiro-shell-v600-workspace1/);
 });
 
 test('existing navigation remains present', async () => {
