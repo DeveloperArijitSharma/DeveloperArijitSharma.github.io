@@ -25,3 +25,18 @@ This is the first 6.0.0 milestone focused on Tasks. Calendar and Messages redesi
 - Event titles, descriptions, locations, all-day schedules and recurring rules.
 - Classroom assignment deadlines and personal task due dates appear as read-only calendar entries when accessible.
 - Event data is cached locally; cloud persistence requires the calendar migration to be applied.
+
+## Files — Finder-inspired workflows
+- Renamed in navigation and page heading to Files.
+- Recents and Starred locations.
+- Grid, List and Gallery presentation modes.
+- Quick previews for images and PDFs, with an open/download fallback for other formats.
+- Select multiple files, then download or delete in one action.
+- Uses the existing file-manager tables, storage bucket and access checks.
+
+## Messages — iMessage-inspired workflows
+- Conversation search and search within an open conversation.
+- Quick reactions (thumbs-up, heart and laugh) using the existing reactions field.
+- Edit and soft-delete controls for the sender's own messages, using the existing edited_at and deleted_at fields.
+- Existing conversation types, reply threads, real-time refresh and call area are retained.
+- Message attachment sharing is not included in this milestone because the current repository does not expose a verified attachment/participant policy for the existing chats schema.
