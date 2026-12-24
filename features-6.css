@@ -1,0 +1,46 @@
+/* Lodha Inspiro 6.0.0 — Files and Messages enhancements */
+.files-workspace-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.files-view-controls,.files-bulk-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.files-view-controls button,.files-bulk-controls button{border:1px solid var(--line-2);background:var(--bg-2);color:var(--text-2);border-radius:7px;padding:6px 10px;font-size:11px;font-weight:650}
+.files-view-controls button.active{background:color-mix(in srgb,var(--brand) 14%,transparent);border-color:var(--brand);color:var(--brand)}
+.files-bulk-controls span{font-size:11px;color:var(--muted)}
+.files-preview-title{display:block;width:100%;border:0;background:transparent;text-align:left;color:var(--text);font:700 13px Manrope,Inter,sans-serif;padding:0;margin:7px 0 3px;overflow-wrap:anywhere}
+.files-preview-title:hover{color:var(--brand)}
+.files-view-list{display:flex!important;flex-direction:column;gap:0!important}
+.files-view-list .file-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 5px;box-shadow:none!important;background:transparent!important}
+.files-view-list .file-card-head{grid-column:2;grid-row:1;justify-content:flex-end;align-items:center}
+.files-view-list .files-preview-title{grid-column:1;grid-row:1;margin:0}
+.files-view-list .file-card>p{grid-column:1;grid-row:2;margin:0}
+.files-view-list .file-card-foot{grid-column:1/-1;grid-row:3;margin-top:3px}
+.files-view-list .file-card-foot>div{display:flex;gap:3px}
+.files-view-gallery{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))!important}
+.files-view-gallery .file-card{min-height:190px}
+.files-view-gallery .file-card-head{padding-bottom:14px}
+.files-view-gallery .file-type{font-size:12px;padding:7px 9px}
+.files-workspace-toolbar input[type=checkbox],.file-card-head input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
+.files-preview{width:100%;min-height:240px;display:grid;place-items:center}
+.files-preview-image{max-width:100%;max-height:70vh;object-fit:contain;border-radius:8px}
+.files-preview-frame{width:100%;height:min(70vh,720px);border:0;border-radius:8px;background:#fff}
+.files-preview-other{display:grid;gap:10px;padding:35px;text-align:center;color:var(--text-2)}
+.files-preview-other a{color:var(--brand)}
+.file-starred{color:#d6a33c}
+.message-search-input{max-width:230px;min-width:110px;padding:7px 9px;border:1px solid var(--line-2);border-radius:8px;background:var(--bg-2);color:var(--text);font:12px Inter,Arial,sans-serif}
+.message-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.message-reaction{border:1px solid var(--line);border-radius:999px;background:var(--bg-2);color:var(--text-2);padding:3px 7px;font-size:10px;cursor:pointer}
+.message-reaction:hover{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,transparent)}
+.message-bubble-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.message-bubble-meta .text-button{font-size:10px}
+.message-deleted{color:var(--muted);font-style:italic}
+.conversation-view-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.conversation-view-head>div:first-child{min-width:100px;flex:1}
+.conversation-list>.message-search-input{width:calc(100% - 20px);margin:8px 10px}
+@media(max-width:720px){
+ .files-workspace-toolbar{padding:8px;align-items:flex-start}
+ .files-view-controls,.files-bulk-controls{width:100%}
+ .files-view-controls button{flex:1}
+ .files-bulk-controls button{flex:1}
+ .files-view-list .file-card{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+ .files-view-list .file-card-head{gap:2px}
+ .message-search-input{width:100%;max-width:none}
+ .conversation-view-head .message-search-input{order:3;flex-basis:100%}
+}
