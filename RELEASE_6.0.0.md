@@ -18,3 +18,10 @@ Run \`database/20261224090000_lodha_inspiro_6_0_0_tasks.sql\` in the Lodha Inspi
 
 ## Release scope
 This is the first 6.0.0 milestone focused on Tasks. Calendar and Messages redesign/functionality remain separate 6.0.0 work and are not claimed as complete in this release note.
+
+## Inspiro Calendar
+- Month, week, day, agenda and year views with date navigation.
+- Personal events and staff-created school-wide events.
+- Event titles, descriptions, locations, all-day schedules and recurring rules.
+- Classroom assignment deadlines and personal task due dates appear as read-only calendar entries when accessible.
+- Event data is cached locally; cloud persistence requires the calendar migration to be applied.
