@@ -30,9 +30,9 @@ async function load(s){
  s.loading=true;draw(s);
  if(cloud(s)&&navigator.onLine){
   try{await sync(s);
-   const pair=await Promise.all([s.ctx.client.from('inspiro_task_lists').select('*').eq('owner_id',s.ctx.userId).order('position'),s.ctx.client.from('inspiro_tasks').select('*').eq('owner_id',s.ctx.userId).order('sort_order')]);
-   if(pair[0].error)throw pair[0].error;if(pair[1].error)throw pair[1].error;
-   s.lists=pair[0].data||[];s.tasks=pair[1].data||[];
+   const pair=await Promise.all([s.ctx.client.from('inspiro_task_lists').select('*').eq('owner_id',s.ctx.userId).order('position'),s.ctx.client.from('inspiro_tasks').select('*').eq('owner_id',s.ctx.userId).order('sort_order'),s.ctx.client.from('inspiro_task_attachments').select('*').eq('owner_id',s.ctx.userId)]);
+   if(pair[0].error)throw pair[0].error;if(pair[1].error)throw pair[1].error;if(pair[2].error)throw pair[2].error;
+   s.lists=pair[0].data||[];s.tasks=pair[1].data||[];s.attachments=pair[2].data||[];
    const fr=await s.ctx.client.from('file_manager_files').select('id,name,storage_path').order('created_at',{ascending:false}).limit(100);
    s.files=fr.error?[]:(fr.data||[]);
    if(s.ctx.role==='student')await assignments(s);
