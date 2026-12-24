@@ -78,7 +78,13 @@ function weekGrid(s){
 }
 function dayAgenda(s){
  const d=parse(s.selected),rows=entries(s,s.selected);
- return '<div class="in-cal-agenda"><div class="in-cal-agenda-heading"><div><small>SELECTED DAY</small><h2>'+esc(dayTitle(d))+'</h2></div><button class="in-task-primary" data-cal-new="'+s.selected+'">+ Add event</button></div>'+(rows.length?rows.map(e=>'<article class="in-cal-agenda-row"><time>'+(e.all_day?'All day':esc(time(e.start_at)||'') )+'</time><div class="in-cal-agenda-dot '+esc(e.source)+'"></div><div><strong>'+esc(e.title)+'</strong><small>'+esc(e.description||e.location|| (e.source==='tasks'?'Task due':e.source==='classroom'?'Classroom assignment':e.source==='school'?'School event':'Personal event'))+'</small></div>'+(e.virtual?'':'<button data-cal-open="'+esc(e.id)+'">Open</button>')+'</article>').join(''):'<div class="in-cal-empty">Nothing scheduled for this day.</div>')}</div>';
+ const items=rows.length?rows.map(e=>{
+  const timeText=e.all_day?'All day':time(e.start_at);
+  const detail=esc(e.description||e.location||(e.source==='tasks'?'Task due':e.source==='classroom'?'Classroom assignment':e.source==='school'?'School event':'Personal event'));
+  const open=e.virtual?'':'<button data-cal-open="'+esc(e.id)+'">Open</button>';
+  return '<article class="in-cal-agenda-row"><time>'+esc(timeText)+'</time><div class="in-cal-agenda-dot '+esc(e.source)+'"></div><div><strong>'+esc(e.title)+'</strong><small>'+detail+'</small></div>'+open+'</article>';
+ }).join(''):'<div class="in-cal-empty">Nothing scheduled for this day.</div>';
+ return '<div class="in-cal-agenda"><div class="in-cal-agenda-heading"><div><small>SELECTED DAY</small><h2>'+esc(dayTitle(d))+'</h2></div><button class="in-task-primary" data-cal-new="'+s.selected+'">+ Add event</button></div>'+items+'</div>';
 }
 function agendaView(s){
  const start=parse(s.selected),parts=[];
