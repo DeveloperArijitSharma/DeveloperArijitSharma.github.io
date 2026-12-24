@@ -12,15 +12,15 @@ test('release metadata and visible version agree', async () => {
   const html = await read('index.html');
   const sw = await read('sw.js');
   const meta = JSON.parse(await read('version.json'));
-  assert.equal(meta.version, '5.0.0');
-  assert.match(app, /APP_VERSION\s*=\s*'5\.0\.0'/);
-  assert.match(html, /Student Workspace · v5\.0\.0/);
-  assert.match(sw, /lodha-inspiro-shell-v500/);
+  assert.equal(meta.version, '6.0.0');
+  assert.match(app, /APP_VERSION\s*=\s*'6\.0\.0'/);
+  assert.match(html, /Student Workspace · v6\.0\.0/);
+  assert.match(sw, /lodha-inspiro-shell-v600-tasks1/);
 });
 
 test('existing navigation remains present', async () => {
   const html = await read('index.html');
-  for (const page of ['overview', 'ai-tools', 'notebooks', 'classwork', 'files', 'messages', 'mail', 'announcements', 'planner', 'alarms', 'family', 'admin', 'settings']) {
+  for (const page of ['overview', 'ai-tools', 'notebooks', 'classwork', 'tasks', 'files', 'messages', 'mail', 'announcements', 'planner', 'alarms', 'family', 'admin', 'settings']) {
     assert.match(html, new RegExp('data-page="' + page + '"'));
   }
 });
