@@ -191,16 +191,38 @@
     if(introPromise)return introPromise;
     const splash=$('#inspiro-splash');if(!splash)return Promise.resolve();
     splash.classList.remove('hidden','is-leaving');splash.setAttribute('aria-hidden','false');
-    const progress=$('#inspiro-splash-progress'),percent=$('#inspiro-splash-percent'),status=$('#inspiro-splash-status'),started=performance.now();
+    const progress=$('#inspiro-splash-progress'),percent=$('#inspiro-splash-percent');
+    const status=$('#inspiro-splash-status'),stageLabel=$('#inspiro-splash-stage');
+    const progressBar=progress?.closest('[role="progressbar"]'),started=performance.now();
+    const stages=[
+      {start:0,end:2000,label:'LOADING UI',message:'Loading UI'},
+      {start:2000,end:4000,label:'APPLYING SETTINGS',message:'Applying settings'},
+      {start:4000,end:8000,label:'LOADING BACKEND',message:'Loading backend'},
+      {start:8000,end:10000,label:'LOADING',message:'Loading'}
+    ];
     introPromise=new Promise(resolve=>{
       const tick=now=>{
-        const ratio=Math.min(1,(now-started)/8200),value=Math.round(ratio*100);
-        if(progress)progress.style.width=value+'%';if(percent)percent.textContent=value+'%';
-        if(status)status.textContent=value<28?'PREPARING YOUR WORKSPACE':value<62?'SYNCING YOUR LEARNING SPACE':value<92?'SETTING THINGS IN PLACE':'READY';
+        const elapsed=Math.max(0,now-started),ratio=Math.min(1,elapsed/10000),value=Math.round(ratio*100);
+        const stage=stages.find(item=>elapsed<item.end)||stages[stages.length-1];
+        if(progress)progress.style.width=value+'%';
+        if(percent)percent.textContent=value+'%';
+        if(status)status.textContent=elapsed>=10000?'Ready to open':stage.message;
+        if(stageLabel)stageLabel.textContent=stage.label;
+        if(progressBar)progressBar.setAttribute('aria-valuenow',String(value));
+        splash.dataset.stage=stage.label.toLowerCase().replaceAll(' ','-');
         if(ratio<1){requestAnimationFrame(tick);return;}
-        setTimeout(()=>{splash.classList.add('is-leaving');setTimeout(()=>{splash.classList.add('hidden');splash.setAttribute('aria-hidden','true');splash.classList.remove('is-leaving');introPromise=null;resolve();},520);},220);
-      };requestAnimationFrame(tick);
-    });return introPromise;
+        setTimeout(()=>{
+          splash.classList.add('is-leaving');
+          setTimeout(()=>{
+            splash.classList.add('hidden');splash.setAttribute('aria-hidden','true');
+            splash.classList.remove('is-leaving');delete splash.dataset.stage;
+            introPromise=null;resolve();
+          },300);
+        },80);
+      };
+      requestAnimationFrame(tick);
+    });
+    return introPromise;
   }
   async function showShell(){
     const requestedUserId=session?.user?.id||null;
@@ -208,9 +230,12 @@
     if(shellReady&&activeShellUserId===requestedUserId&&!$('#app-shell').classList.contains('hidden'))return;
     shellOpening=true;
     try{
-      await playInspiroIntro();
-      $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');schoolRole='student';
-      if(isLive()){try{await getSchoolRole();}catch(error){console.warn('School role lookup:',error);schoolRole='student';}}
+      const backendReady=isLive()
+        ?getSchoolRole().catch(error=>{console.warn('School role lookup:',error);schoolRole='student';return 'student';})
+        :Promise.resolve('student');
+      await Promise.all([playInspiroIntro(),backendReady]);
+      $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');
+      if(!isLive())schoolRole='student';
       if(schoolRole!=='admin'&&currentPage==='admin')currentPage='overview';
       updateUserChrome();updateWorkspaceNavigation();updateNotificationBadge();await renderPage();startNotificationSync();
       activeShellUserId=requestedUserId;shellReady=true;
@@ -643,10 +668,10 @@
     const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
     performanceLite=!!(connection?.saveData||slowNetwork||(cores>0&&cores<=4)||(memory>0&&memory<=4)||reducedMotion);
     document.body.classList.toggle('performance-lite',performanceLite);
-    document.body.classList.toggle('liquid-cursor-off',performanceLite||prefs.liquidCursor===false);
+    document.body.classList.toggle('liquid-cursor-off',prefs.liquidCursor===false);
   }
   function initLiquidCursor(){
-    const orb=$('#liquid-cursor');if(performanceLite||!orb||!window.matchMedia('(pointer:fine)').matches||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const orb=$('#liquid-cursor');if(!orb||!window.matchMedia('(pointer:fine)').matches||prefs.liquidCursor===false)return;
     let targetX=-400,targetY=-400,currentX=-400,currentY=-400,frame=0,visible=false;
     const tick=()=>{
       currentX+=(targetX-currentX)*.17;currentY+=(targetY-currentY)*.17;
@@ -2173,7 +2198,7 @@
     currentChatMessages=messages;
     root.innerHTML=`<div class="page-wrap">${pageHeading('Messages','Stay in touch with classmates, teachers and study groups.',`<button class="button button-primary" data-action="create-chat">${icon('plus')} New conversation</button>`)}<div class="section-tabs"><button class="section-tab active" data-action="navigate-page" data-page="messages">${icon('messages-square')} Messages</button><button class="section-tab" data-action="navigate-page" data-page="calls">${icon('video')} Calls</button></div>
       ${errorText?`<div class="key-warning" style="margin-bottom:12px">Messages could not load: ${esc(errorText)}. Verify the existing <span class="mono">chats</span> and <span class="mono">messages</span> tables and their participant RLS policies.</div>`:''}
-      <section class="panel messages-layout"><div class="conversation-list"><input id="chat-search" class="text-input message-search-input" placeholder="Search conversations…" aria-label="Search conversations"><div class="tabs"><button class="tab ${chatFilter==='classmate'?'active':''}" data-action="chat-filter" data-filter="classmate">Classmates</button><button class="tab ${chatFilter==='teacher'?'active':''}" data-action="chat-filter" data-filter="teacher">Teachers</button><button class="tab ${chatFilter==='group'?'active':''}" data-action="chat-filter" data-filter="group">Groups</button></div>${filtered.map(c=>`<button class="conversation-item ${c.id===selectedChat?'active':''}" data-action="open-chat" data-id="${esc(c.id)}"><span class="conversation-avatar">${initials(c.chat_name)}</span><span style="min-width:0"><strong>${esc(c.chat_name)}</strong><small>${esc(c.chat_type||'conversation')}</small></span></button>`).join('')||`<div class="empty-state" style="padding:24px 10px"><div class="empty-state-icon">${icon('messages-square')}</div><h3>No conversations</h3><p>Create a conversation to start messaging.</p><button class="button button-secondary button-small" data-action="create-chat">New conversation</button></div>`}</div>
+      <section class="panel messages-layout"><div class="conversation-list"><input id="chat-search" class="text-input message-search-input" placeholder="Search conversations…" aria-label="Search conversations"><div class="tabs"><button class="tab ${chatFilter==='classmate'?'active':''}" data-action="chat-filter" data-filter="classmate">Classmates</button><button class="tab ${chatFilter==='teacher'?'active':''}" data-action="chat-filter" data-filter="teacher">Teachers</button><button class="tab ${chatFilter==='group'?'active':''}" data-action="chat-filter" data-filter="group">Groups</button></div><div class="conversation-items">${filtered.map(c=>`<button class="conversation-item ${c.id===selectedChat?'active':''}" data-action="open-chat" data-id="${esc(c.id)}"><span class="conversation-avatar">${initials(c.chat_name)}</span><span style="min-width:0"><strong>${esc(c.chat_name)}</strong><small>${esc(c.chat_type||'conversation')}</small></span></button>`).join('')||`<div class="empty-state" style="padding:24px 10px"><div class="empty-state-icon">${icon('messages-square')}</div><h3>No conversations</h3><p>Create a conversation to start messaging.</p><button class="button button-secondary button-small" data-action="create-chat">New conversation</button></div>`}</div></div>
       <div class="conversation-view">${active?`<div class="conversation-view-head"><div><strong>${esc(active.chat_name)}</strong><div class="tiny muted" style="margin-top:3px">${esc(active.chat_type||'conversation')}</div></div><input id="message-search" class="text-input message-search-input" placeholder="Find in chat…" aria-label="Find in conversation"><button class="icon-button" data-action="refresh-page" title="Refresh messages">${icon('refresh')}</button></div><div class="conversation-messages" id="conversation-messages">${messages.map(m=>renderChatMessage(m,messages)).join('')||'<div class="messages-placeholder">No messages yet. Start the conversation below.</div>'}</div>${messageReplyTo?`<div class="message-reply-banner"><span>Replying to <strong>${esc(messageReplyTo.text||'message')}</strong></span><button type="button" class="text-button" data-action="cancel-message-reply">Cancel</button></div>`:''}<div class="message-composer"><input id="message-input" class="text-input" placeholder="Write a message…"><button class="button button-secondary button-small" data-action="message-attach-file" title="Attach a school-shared file">📎 ${pendingMessageAttachments.length||0} </button><button class="button button-primary button-small" data-action="send-message" data-id="${esc(active.id)}">${icon('send')} Send</button></div>`:`<div class="messages-placeholder">${errorText?'The conversation list could not be loaded.':'Select a conversation or create a new one.'}</div>`}</div></section></div>`;
     const messageRoot=$('#conversation-messages');if(messageRoot)messageRoot.scrollTop=messageRoot.scrollHeight;
     if(active&&isLive())subscribeToChat(active.id);

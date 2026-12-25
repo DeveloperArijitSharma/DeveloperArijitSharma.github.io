@@ -28,7 +28,12 @@
     "Notification history can be marked read or archived from the existing notification centre.",
     "Students see their teacher's score and written feedback directly on their Classroom assignment cards.",
     "Alarms now include a live analogue clock with digital local time and date.",
-    "Your personal inspection is the next release gate; Part 7 and the final 8.0.0 release remain pending."
+    "Your personal inspection is the next release gate; Part 7 and the final 8.0.0 release remain pending.",
+    "Rebuilds the loading screen with the exact same Supabase logo asset and Manrope brand font as the sign-in and app sidebar, displaying only Lodha Inspiro.",
+    "Changes the loading sequence to 10 seconds total: Loading UI (2s), Applying settings (2s), Loading backend (4s), then Loading (2s). The school-role backend request now runs during that backend phase.",
+    "Restores the liquid cursor follower on low-power devices with a smaller, lighter rendering mode.",
+    "Separates the Messages search, category tabs, conversation list and message pane into stable responsive regions; hardens Planner forms and action rows against collisions.",
+    "Expands automated browser checks to test the exact brand match, staged intro, cursor visibility and geometry overlap across five viewport widths."
   ],
   "baseBranch": "main",
   "releaseBranch": "main",

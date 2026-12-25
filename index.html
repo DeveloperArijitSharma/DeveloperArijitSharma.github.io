@@ -24,14 +24,21 @@
 <body>
 
   <section id="inspiro-splash" class="inspiro-splash hidden" role="status" aria-live="polite" aria-hidden="true">
-    <div class="inspiro-splash-noise"></div>
-    <div class="inspiro-splash-content">
-      <div class="inspiro-splash-brand"><img src="assets/brand/lodha-inspiro-mark.svg" alt=""><span>LODHA <b>INSPIRO</b></span></div>
-      <div class="inspiro-splash-wordmark">INSPIRO<span>.</span></div>
-      <p class="inspiro-splash-subtitle">YOUR SCHOOL. YOUR SPACE. YOUR WAY.</p>
-      <div class="inspiro-splash-progress-track"><span id="inspiro-splash-progress"></span></div>
-      <div class="inspiro-splash-meta"><span id="inspiro-splash-status">PREPARING YOUR WORKSPACE</span><strong id="inspiro-splash-percent">0%</strong></div>
-      <div class="inspiro-splash-footer">A BETTER WAY TO LEARN AND CONNECT</div>
+    <div class="auth-glow glow-a"></div><div class="auth-glow glow-b"></div>
+    <div class="auth-card inspiro-splash-card">
+      <div class="auth-brand">
+        <div class="brand-mark"><img src="assets/brand/supabase-logo.svg" alt="Lodha Inspiro"></div>
+        <div><div class="brand-name">Lodha <span>Inspiro</span></div><div class="brand-caption">STUDENT WORKSPACE</div></div>
+      </div>
+      <div class="auth-heading inspiro-splash-heading">
+        <div class="eyebrow">YOUR LEARNING SPACE</div>
+        <h1>Loading your workspace</h1>
+        <p id="inspiro-splash-status">Loading UI</p>
+      </div>
+      <div class="inspiro-splash-progress-track" role="progressbar" aria-label="Workspace loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="inspiro-splash-progress"></span>
+      </div>
+      <div class="inspiro-splash-meta"><span id="inspiro-splash-stage">LOADING UI</span><strong id="inspiro-splash-percent">0%</strong></div>
     </div>
   </section>
 

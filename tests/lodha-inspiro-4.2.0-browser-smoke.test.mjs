@@ -34,8 +34,25 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
     await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 30000 });
     const initialIntroStarted = Date.now();
+    const splashBrand = await page.evaluate(() => ({
+      logo: document.querySelector('#inspiro-splash .brand-mark img')?.getAttribute('src'),
+      authLogo: document.querySelector('#auth-screen .brand-mark img')?.getAttribute('src'),
+      brandText: document.querySelector('#inspiro-splash .brand-name')?.textContent?.replace(/\s+/g,' ').trim(),
+      authFont: getComputedStyle(document.querySelector('#auth-screen .brand-name')).fontFamily,
+      splashFont: getComputedStyle(document.querySelector('#inspiro-splash .brand-name')).fontFamily
+    }));
+    assert.equal(splashBrand.logo,splashBrand.authLogo,'loading screen must use the exact same brand image as the app');
+    assert.equal(splashBrand.brandText,'Lodha Inspiro','loading screen must show Lodha Inspiro as its brand');
+    assert.equal(splashBrand.splashFont,splashBrand.authFont,'loading screen must use the exact same brand font as the app');
+    const labels=['LOADING UI','APPLYING SETTINGS','LOADING BACKEND','LOADING'];
+    const currentLabel=await page.locator('#inspiro-splash-stage').innerText();
+    const currentIndex=labels.indexOf(currentLabel);
+    assert.ok(currentIndex>=0,'splash must display one of the requested loading stages');
+    for(const stage of labels.slice(currentIndex+1)){
+      await page.waitForFunction(expected=>document.querySelector('#inspiro-splash-stage')?.textContent===expected,stage,{timeout:6000});
+    }
     await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
-    assert.ok(Date.now() - initialIntroStarted >= 8000, 'the first Lodha intro must run for at least eight seconds');
+    assert.ok(Date.now() - initialIntroStarted >= 10000, 'the first Lodha intro must run for at least ten seconds');
     await page.waitForFunction(() => {
       const screen = document.querySelector('#auth-screen');
       return screen && !screen.classList.contains('hidden') && !!screen.querySelector('.auth-card');
@@ -79,7 +96,7 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
     await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 3000 });
     const loginIntroStarted = Date.now();
     await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
-    assert.ok(Date.now() - loginIntroStarted >= 8000, 'sign-in transition must run for at least eight seconds');
+    assert.ok(Date.now() - loginIntroStarted >= 10000, 'sign-in transition must run for at least ten seconds');
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
     await page.waitForTimeout(1200);
     const initialPageState = await page.evaluate(() => ({
@@ -93,6 +110,12 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
     assert.equal(initialHeading, 'Overview', 'initial demo page should render: ' + JSON.stringify(initialPageState) + ' | browser errors: ' + JSON.stringify(pageErrors));
 
     assert.equal(await page.locator('#environment-tag').innerText(), 'v8.0.0');
+    await page.evaluate(() => document.body.classList.add('performance-lite'));
+    await page.mouse.move(620,420);
+    await page.waitForFunction(() => document.querySelector('#liquid-cursor')?.classList.contains('visible'));
+    const cursorDisplay=await page.locator('#liquid-cursor').evaluate(node=>getComputedStyle(node).display);
+    assert.notEqual(cursorDisplay,'none','cursor follower must remain available in low-power mode');
+    await page.evaluate(() => document.body.classList.remove('performance-lite'));
 
     // Verify the shared notification centre can read, mark and clear demo notifications.
     await page.evaluate(() => window.InspiroNotify('8.0.0 QA notification', 'Notification centre browser test.', '8.0.0-qa-notification'));
@@ -195,12 +218,26 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
               .map(child => ({ tag: child.tagName, className: child.className, left: child.getBoundingClientRect().left, right: child.getBoundingClientRect().right, panelLeft: panelRect.left, panelRight: panelRect.right }))
               .filter(item => item.left < item.panelLeft + 6 || item.right > item.panelRight - 6);
           });
-          return { viewportWidth, documentWidth: document.documentElement.scrollWidth, rootWidth: rootRect.width, rootScrollWidth: root.scrollWidth, rootClientWidth: root.clientWidth, overflowNodes, wideRects, overflowingButtons: buttons.filter(button => button.left < rootRect.left - 1 || button.right > viewportWidth + 1), badFeaturePanelChildren };
+          const overlappingElements=[];
+          const pairSelectors=['.page-heading','.grid','.form-row','.feature-list-row','.conversation-view-head','.message-composer','.conversation-list'];
+          for(const selector of pairSelectors){
+            root.querySelectorAll(selector).forEach(parent=>{
+              const children=[...parent.children].filter(child=>child.getClientRects().length>0);
+              for(let i=0;i<children.length;i++)for(let j=i+1;j<children.length;j++){
+                const a=children[i].getBoundingClientRect(),b=children[j].getBoundingClientRect();
+                const overlapW=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+                const overlapH=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+                if(overlapW>2&&overlapH>2)overlappingElements.push({selector,left:children[i].className||children[i].tagName,right:children[j].className||children[j].tagName,overlapW:Math.round(overlapW),overlapH:Math.round(overlapH)});
+              }
+            });
+          }
+          return { viewportWidth, documentWidth: document.documentElement.scrollWidth, rootWidth: rootRect.width, rootScrollWidth: root.scrollWidth, rootClientWidth: root.clientWidth, overflowNodes, wideRects, overlappingElements, overflowingButtons: buttons.filter(button => button.left < rootRect.left - 1 || button.right > viewportWidth + 1), badFeaturePanelChildren };
         });
         assert.ok(audit.documentWidth <= audit.viewportWidth + 1, pageId + ' document overflows at ' + width + 'px: ' + JSON.stringify(audit));
         assert.ok(audit.rootScrollWidth <= audit.rootClientWidth + 1, pageId + ' content overflows at ' + width + 'px: ' + JSON.stringify(audit));
         assert.deepEqual(audit.overflowingButtons, [], pageId + ' has clipped buttons at ' + width + 'px: ' + JSON.stringify(audit.overflowingButtons));
         assert.deepEqual(audit.badFeaturePanelChildren, [], pageId + ' has unpadded panel content at ' + width + 'px: ' + JSON.stringify(audit.badFeaturePanelChildren));
+        assert.deepEqual(audit.overlappingElements, [], pageId + ' has overlapping layout children at ' + width + 'px: ' + JSON.stringify(audit.overlappingElements));
       }
     }
     await page.setViewportSize({ width: 1440, height: 960 });
@@ -287,7 +324,7 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
     await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 3000 });
     const logoutIntroStarted = Date.now();
     await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
-    assert.ok(Date.now() - logoutIntroStarted >= 8000, 'sign-out transition must run for at least eight seconds');
+    assert.ok(Date.now() - logoutIntroStarted >= 10000, 'sign-out transition must run for at least ten seconds');
     await page.locator('#auth-screen:not(.hidden)').waitFor();
 
     assert.deepEqual(pageErrors, [], 'browser pages should not throw uncaught JavaScript errors');

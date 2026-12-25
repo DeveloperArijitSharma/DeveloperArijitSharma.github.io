@@ -1,4 +1,4 @@
-const CACHE_NAME='lodha-inspiro-shell-v800-inspection1';
+const CACHE_NAME='lodha-inspiro-shell-v800-inspection2';
 const APP_SHELL=[
   './',
   './index.html',

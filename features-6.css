@@ -69,3 +69,13 @@
 .in-notification-row[data-action="open-inspiro-notification"]:hover{background:var(--panel-hover);border-color:var(--line)}
 .in-notification-row:not(.is-read){background:color-mix(in srgb,var(--brand) 7%,transparent)}
 @media(max-width:600px){.inspiro-clock-panel{grid-template-columns:1fr;gap:15px;padding:18px}.clock-face{width:154px}.clock-hour{height:38px}.clock-minute{height:52px}.clock-second{height:59px}.clock-readout{text-align:center}.clock-readout p{margin:10px auto 0}}
+
+.message-reply-banner{min-width:0;flex-wrap:wrap}
+.message-reply-banner>span{min-width:0;overflow-wrap:anywhere}
+.message-attachment,.message-reaction{max-width:100%;overflow-wrap:anywhere}
+.conversation-items .empty-state{min-width:100%;padding:12px}
+@media(max-width:650px){
+.conversation-items .empty-state{min-width:220px;max-width:260px}
+.conversation-view-head>div:first-child{flex:1 1 110px}
+.message-composer .button{white-space:nowrap}
+}

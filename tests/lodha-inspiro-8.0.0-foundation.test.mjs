@@ -11,8 +11,8 @@ test('8.0.0 keeps the branded intro for both authentication states',async()=>{
  assert.match(html,/id="inspiro-splash"/);
  assert.match(app,/await playInspiroIntro\(\)/);
  assert.match(app,/void playInspiroIntro\(\)/);
- assert.match(app,/now-started\)\/8200/);
- assert.match(css,/\.inspiro-splash-progress-track/);
+ assert.match(app,/elapsed\/10000/);
+ assert.match(css,/\.inspiro-splash-card/);
  assert.match(html,/v8\.0\.0 · INSPECTION/);
 });
 
@@ -57,7 +57,7 @@ test('release identifiers are consistently bumped to the inspection build',async
  assert.equal(meta.version,'8.0.0');assert.equal(meta.releaseStage,'development-inspection');assert.equal(meta.isFinalRelease,false);
  assert.equal(pkg.version,'8.0.0');
  assert.match(app,/APP_VERSION = '8\.0\.0'/);assert.match(html,/app\.js\?v=8\.0\.0/);
- assert.match(sw,/lodha-inspiro-shell-v800-inspection1/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection2/);
 });
 
 test('offline cache reconciles queued mutations with null and range filters',async()=>{
@@ -69,5 +69,33 @@ test('offline cache reconciles queued mutations with null and range filters',asy
  assert.match(app,/rows=rows\.filter\(row=>offlineFilterMatch\(row,target\.searchParams\)\)/);
  assert.match(app,/window\.addEventListener\('online'/);
  assert.match(app,/function flushOfflineQueue\(\)/);
- assert.match(sw,/lodha-inspiro-shell-v800-inspection1/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection2/);
+});
+
+test('Loading screen reuses the app brand image, font and staged 10-second sequence',async()=>{
+ const html=await read('index.html'),app=await read('app.js'),css=await read('styles.css');
+ assert.match(html,/id="inspiro-splash"[\s\S]*?class="auth-card inspiro-splash-card"/);
+ assert.match(html,/assets\/brand\/supabase-logo\.svg/);
+ assert.match(html,/class="brand-name">Lodha <span>Inspiro<\/span>/);
+ assert.match(app,/elapsed\/10000/);
+ assert.match(app,/start:0,end:2000,label:'LOADING UI'/);
+ assert.match(app,/start:2000,end:4000,label:'APPLYING SETTINGS'/);
+ assert.match(app,/start:4000,end:8000,label:'LOADING BACKEND'/);
+ assert.match(app,/start:8000,end:10000,label:'LOADING'/);
+ assert.match(css,/\.inspiro-splash-card \.auth-brand/);
+});
+test('Liquid cursor stays visible in performance-lite mode',async()=>{
+ const app=await read('app.js'),css=await read('styles.css');
+ assert.match(app,/liquid-cursor-off',prefs\.liquidCursor===false/);
+ assert.doesNotMatch(app,/if\(performanceLite\|\|!orb/);
+ assert.match(css,/body\.performance-lite \.liquid-cursor\{display:block!important/);
+ assert.doesNotMatch(css,/body\.performance-lite \.liquid-cursor,[\s\S]{0,80}display:none!important/);
+});
+test('Planner forms and Messages panes have explicit mobile-safe layout regions',async()=>{
+ const app=await read('app.js'),css=await read('styles.css');
+ assert.match(app,/class="conversation-items"/);
+ assert.match(css,/\.conversation-list\{[\s\S]{0,180}grid-template-rows:auto auto minmax\(0,1fr\)/);
+ assert.match(css,/\.message-composer\{display:grid;grid-template-columns:minmax\(0,1fr\) auto auto/);
+ assert.match(css,/@media\(max-width:650px\)[\s\S]*?grid-template-rows:150px minmax\(280px,1fr\)/);
+ assert.match(css,/\.form-row\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
