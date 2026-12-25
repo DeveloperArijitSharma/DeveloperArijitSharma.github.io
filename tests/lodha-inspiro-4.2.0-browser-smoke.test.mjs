@@ -34,7 +34,7 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 30000 });
     const initialIntroStarted = Date.now();
-    await page.locator('#inspiro-splash.hidden').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
     assert.ok(Date.now() - initialIntroStarted >= 8000, 'the first Lodha intro must run for at least eight seconds');
     await page.waitForFunction(() => {
       const note = document.querySelector('#auth-connection-note')?.textContent || '';
@@ -83,7 +83,7 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.locator('#demo-enter').click();
     await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 3000 });
     const loginIntroStarted = Date.now();
-    await page.locator('#inspiro-splash.hidden').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
     assert.ok(Date.now() - loginIntroStarted >= 8000, 'sign-in transition must run for at least eight seconds');
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('#page-content h1')?.textContent === 'Overview');
@@ -262,7 +262,7 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.locator('[data-action="sign-out"]').click();
     await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 3000 });
     const logoutIntroStarted = Date.now();
-    await page.locator('#inspiro-splash.hidden').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
     assert.ok(Date.now() - logoutIntroStarted >= 8000, 'sign-out transition must run for at least eight seconds');
     await page.locator('#auth-screen:not(.hidden)').waitFor();
 
