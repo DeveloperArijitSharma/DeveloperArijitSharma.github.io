@@ -8,36 +8,31 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="Lodha Inspiro, a student workspace for learning, AI, notebooks, classwork and collaboration.">
-  <title>Lodha Inspiro · Student Workspace · v6.0.1</title>
+  <title>Lodha Inspiro · Student Workspace · v6.0.0</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/brand/inspiro-pwa.svg">
   <link rel="icon" href="assets/brand/supabase-logo.svg">
-  <link rel="stylesheet" href="styles.css?v=6.0.1">
-  <link rel="stylesheet" href="tasks.css?v=6.0.1">
-  <link rel="stylesheet" href="calendar.css?v=6.0.1">
-  <link rel="stylesheet" href="features-6.css?v=6.0.1">
+  <link rel="stylesheet" href="styles.css?v=8.0.0">
+  <link rel="stylesheet" href="tasks.css?v=8.0.0">
+  <link rel="stylesheet" href="calendar.css?v=8.0.0">
+  <link rel="stylesheet" href="features-6.css?v=8.0.0">
   <script src="config.js"></script>
-  <script defer src="tasks.js?v=6.0.1"></script>
-  <script defer src="calendar.js?v=6.0.1"></script>
-  <script defer src="app.js?v=6.0.1"></script>
+  <script defer src="tasks.js?v=8.0.0"></script>
+  <script defer src="calendar.js?v=8.0.0"></script>
+  <script defer src="app.js?v=8.0.0"></script>
 </head>
 <body>
-
-  <section id="inspiro-splash" class="inspiro-splash hidden" role="status" aria-live="polite" aria-hidden="true">
-    <div class="inspiro-splash-noise"></div>
-    <div class="inspiro-splash-content">
-      <div class="inspiro-splash-brand"><img src="assets/brand/lodha-inspiro-mark.svg" alt=""><span>LODHA <b>INSPIRO</b></span></div>
-      <div class="inspiro-splash-wordmark">INSPIRO<span>.</span></div>
-      <p class="inspiro-splash-subtitle">YOUR SCHOOL. YOUR SPACE. YOUR WAY.</p>
-      <div class="inspiro-splash-progress-track"><span id="inspiro-splash-progress"></span></div>
-      <div class="inspiro-splash-meta"><span id="inspiro-splash-status">PREPARING YOUR WORKSPACE</span><strong id="inspiro-splash-percent">0%</strong></div>
-      <div class="inspiro-splash-footer">A BETTER WAY TO LEARN AND CONNECT</div>
-    </div>
-  </section>
-
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="liquid-cursor" class="liquid-cursor" aria-hidden="true"></div>
 
+  <div id="inspiro-startup" class="inspiro-startup" role="status" aria-live="polite" aria-label="Opening Lodha Inspiro">
+    <div class="startup-orbit startup-orbit-one"></div><div class="startup-orbit startup-orbit-two"></div>
+    <div class="startup-brand-mark"><img src="assets/brand/inspiro-pwa.svg" alt=""></div>
+    <div class="startup-brand-name">Lodha <span>Inspiro</span></div>
+    <p class="startup-caption">YOUR SCHOOL. YOUR WORKSPACE.</p>
+    <div class="startup-progress"><span></span></div>
+    <p class="startup-status">Preparing your workspace</p>
+  </div>
   <section id="auth-screen" class="auth-screen" aria-label="Sign in to Lodha Inspiro">
     <div class="auth-glow glow-a"></div><div class="auth-glow glow-b"></div>
     <div class="auth-card">
@@ -120,11 +115,11 @@
         <div class="topbar-left">
           <button id="mobile-menu" class="icon-button mobile-menu" aria-label="Open navigation"><span data-icon="menu"></span></button>
           <div class="breadcrumb"><span class="breadcrumb-dim">Inspiro</span><span class="breadcrumb-sep">/</span><strong id="breadcrumb-current">Overview</strong></div>
-          <span class="environment-tag live" id="environment-tag">v4.7.0</span><span id="offline-status" role="status" hidden></span>
+          <span class="environment-tag live" id="environment-tag">v8.0.0 · INSPECTION</span><span id="offline-status" role="status" hidden></span>
         </div>
         <div class="topbar-actions">
           <button id="global-search-open" class="search-trigger"><span data-icon="search"></span><span>Search workspace...</span><kbd>Ctrl K</kbd></button>
-          <button class="icon-button topbar-icon notification-center-button" id="notification-center-open" data-action="open-notification-center" title="Notifications" aria-label="Notifications"><span data-icon="bell"></span><span id="notification-badge" class="notification-badge hidden"></span></button>
+          <button class="icon-button topbar-icon notification-trigger" id="notifications-button" data-action="open-notifications" title="Notifications" aria-label="Notifications"><span data-icon="bell"></span><span id="notifications-count" class="notification-count" hidden>0</span></button>
           <button class="icon-button topbar-icon" id="help-button" title="Help"><span data-icon="circle-help"></span></button>
           <button class="icon-button topbar-icon" id="theme-toggle" title="Toggle theme"><span data-icon="sun-moon"></span></button>
           <div class="topbar-divider"></div>
