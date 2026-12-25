@@ -13,8 +13,8 @@ test('release metadata and visible version agree', async () => {
   const sw = await read('sw.js');
   const meta = JSON.parse(await read('version.json'));
   assert.equal(meta.version, '6.0.1');
-  assert.match(app, /APP_VERSION\s*=\s*'6\.0\.0'/);
-  assert.match(html, /Student Workspace · v6\.0\.0/);
+  assert.match(app, /APP_VERSION\s*=\s*'6\.0\.1'/);
+  assert.match(html, /Student Workspace · v6\.0\.1/);
   assert.match(sw, /lodha-inspiro-shell-v601-workspace1/);
 });
 
