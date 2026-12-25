@@ -2659,5 +2659,6 @@
   if (prefs.displayName) { /* used by userName() below */ }
 
   // App startup.
-  boot();
+  const startupBegan=performance.now();
+  boot().catch(error=>{console.error('Inspiro startup:',error);const note=document.getElementById('auth-connection-note');if(note)note.textContent='Startup could not finish. Check your connection and try again.';}).finally(()=>{const delay=Math.max(0,8000-(performance.now()-startupBegan));setTimeout(()=>{const overlay=document.getElementById('inspiro-startup');if(!overlay)return;overlay.classList.add('is-done');setTimeout(()=>overlay.remove(),400);},delay);});
 })();
