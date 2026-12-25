@@ -555,7 +555,7 @@
     connection?.addEventListener?.('change',applyPerformanceMode);
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',applyPerformanceMode);
     $$('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
-    $$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.page)));
+    $$$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.page)));
     $('#auth-switch').addEventListener('click',()=>setAuthMode(!authIsSignup));
     $('#auth-form').addEventListener('submit',handleAuthSubmit);
     $('#google-signin')?.addEventListener('click',handleGoogleSignIn);
@@ -620,7 +620,7 @@
   }
   function navigate(page){
     if(!page)return;if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
-    $$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
+    $$$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
     const nestedLabels={ai:'Inspiro AI',tests:'AI mock tests',calls:'Messages · Calls'};
     const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||nestedLabels[page]||'Overview';$('#breadcrumb-current').textContent=label;
     renderPage();
@@ -871,7 +871,7 @@
     const caption=$('.app-brand-text span');if(caption)caption.textContent=admin?'SCHOOL ADMINISTRATION':'STUDENT WORKSPACE';
     const workspace=$('.workspace-meta strong');if(workspace)workspace.textContent=admin?'School Control Center':'Inspiro Workspace';
     const labels={overview:admin?'Admin dashboard':'Overview',admin:'School management',announcements:'Announcements',settings:admin?'Admin settings':'Settings'};
-    $('.nav-item').forEach(item=>{
+    $$('.nav-item').forEach(item=>{
       const label=$('.nav-label',item);if(label&&labels[item.dataset.page])label.textContent=labels[item.dataset.page];
       if(item.dataset.page==='admin'){item.hidden=!admin;item.setAttribute('aria-hidden',String(!admin));item.tabIndex=admin?0:-1;}
     });
@@ -2491,7 +2491,7 @@
         case'create-chat':openCreateChatModal();break;
         case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null,pendingMessageAttachments);break;}
         case'message-attach-file':await openMessageFilePicker();break;
-        case'confirm-message-attachments':pendingMessageAttachments=$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
+        case'confirm-message-attachments':pendingMessageAttachments=$$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
         case'open-message-attachment':await openMessageAttachment(target.dataset.fileId);break;
         case'settings-tab':settingsTab=target.dataset.tab;await renderPage();break;
         case'pick-profile-photo':$('#profile-photo-input')?.click();break;
@@ -2682,18 +2682,18 @@
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
     if(event.target.id==='ai-file-input'){try{await handleAiFileSelection(event.target);}catch(error){toast(error.message||'Could not add study files.','error');}}
-    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
     if(event.target.matches('[data-file-select]')){
       const id=event.target.dataset.fileSelect;if(event.target.checked)fileSelected.add(id);else fileSelected.delete(id);
       const controls=$('.files-bulk-controls');if(controls){controls.innerHTML='<button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'');}
     }
-    if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
+    if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
   }
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
     if(event.target.id==='file-search'||event.target.id==='student-directory-search'||event.target.matches('[data-file-select]'))handleChanges(event);
     if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
-    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
