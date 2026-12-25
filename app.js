@@ -191,6 +191,7 @@
     }finally{shellOpening=false;}
   }
   function showAuth(){
+    updateWorkspaceNavigation();
     shellReady=false;activeShellUserId=null;
     schoolRole='student';document.body.classList.remove('admin-mode');
     $('#app-shell').classList.add('hidden');
@@ -561,7 +562,7 @@
     session=null;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');selectedNotebook=null;selectedChat=null;showAuth();toast('Signed out.');
   }
   function navigate(page){
-    if(!page)return;if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
+    if(!page)return;if(page==='admin'&&schoolRole!=='admin'){page='overview';toast('School administration is only available to authorised administrators.','error');}if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
     $$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
     const nestedLabels={ai:'Inspiro AI',tests:'AI mock tests',calls:'Messages · Calls'};
     const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||nestedLabels[page]||'Overview';$('#breadcrumb-current').textContent=label;
@@ -802,7 +803,7 @@
     if(error)throw error;schoolRole=data?.role||'student';return schoolRole;
   }
   function updateWorkspaceNavigation(){
-    const admin=schoolRole==='admin';document.body.classList.toggle('admin-mode',admin);
+    const admin=schoolRole==='admin';document.body.classList.toggle('admin-mode',admin);const adminLink=$('.nav-item[data-page="admin"]');if(adminLink){adminLink.hidden=!admin;adminLink.setAttribute('aria-hidden',String(!admin));}
     const caption=$('.app-brand-text span');if(caption)caption.textContent=admin?'SCHOOL ADMINISTRATION':'STUDENT WORKSPACE';
     const workspace=$('.workspace-meta strong');if(workspace)workspace.textContent=admin?'School Control Center':'Inspiro Workspace';
     const labels={overview:admin?'Admin dashboard':'Overview',admin:admin?'School management':'School admin',announcements:'Announcements',settings:admin?'Admin settings':'Settings'};
@@ -2658,5 +2659,6 @@
   if (prefs.displayName) { /* used by userName() below */ }
 
   // App startup.
-  boot();
+  const startupBegan=performance.now();
+  boot().catch(error=>{console.error('Inspiro startup:',error);const note=document.getElementById('auth-connection-note');if(note)note.textContent='Startup could not finish. Check your connection and try again.';}).finally(()=>{const delay=Math.max(0,8000-(performance.now()-startupBegan));setTimeout(()=>{const overlay=document.getElementById('inspiro-startup');if(!overlay)return;overlay.classList.add('is-done');setTimeout(()=>overlay.remove(),400);},delay);});
 })();

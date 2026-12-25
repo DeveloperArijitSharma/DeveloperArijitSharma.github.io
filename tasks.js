@@ -12,7 +12,7 @@ function read(s){try{const x=JSON.parse(localStorage.getItem(storeKey(s.ctx.user
 function queue(s,op){s.pending=s.pending.filter(x=>!(x.table===op.table&&(x.id===op.id||x.row&&op.row&&x.row.id===op.row.id)));s.pending.push(op);s.info='Saved on this device. Changes will sync when you reconnect.';persist(s)}
 async function write(s,table,row){
  const record=Object.assign({},row,{owner_id:s.ctx.userId});
- if(cloud(s)&&navigator.onLine){const r=await s.ctx.client.from(table).upsert(record);if(r.error){if(/network|fetch|timeout|offline/i.test(r.error.message||'')){queue(s,{kind:'upsert',table,row:record});return record}throw r.error}}
+ if(cloud(s)&&navigator.onLine){const r=await s.ctx.client.from(table).upsert(record);if(r.error){const message=r.error.message||'';if(/schema cache|could not find the table|does not exist|relation .* does not exist/i.test(message)){s.cloudBroken=true;s.error='Cloud Tasks setup is pending. This task is saved on this device only.';return record}if(/network|fetch|timeout|offline/i.test(message)){queue(s,{kind:'upsert',table,row:record});return record}throw r.error}}
  else if(cloud(s))queue(s,{kind:'upsert',table,row:record});
  return record;
 }
@@ -126,7 +126,7 @@ async function submit(s,e){
  const f=e.target;if(f.matches('[data-task-form]')){
   e.preventDefault();const d=new FormData(f),old=s.editor||{},id=old.id||uid(),raw=d.get('due_at');
   const row={...old,id,title:String(d.get('title')||'').trim(),notes:String(d.get('notes')||''),list_id:d.get('list_id')||null,due_at:raw?new Date(raw).toISOString():null,priority:Number(d.get('priority')||0),flagged:d.has('flagged'),repeat_rule:d.get('repeat_rule')||'none',tags:String(d.get('tags')||'').split(',').map(x=>x.trim().replace(/^#/,'')).filter(Boolean).slice(0,15),parent_id:old.parent_id||null,completed:!!old.completed,completed_at:old.completed_at||null,sort_order:Number(old.sort_order||Date.now()),updated_at:new Date().toISOString()};
-  if(!row.title)return;try{const saved=await write(s,'inspiro_tasks',row);s.tasks=s.tasks.some(x=>x.id===id)?s.tasks.map(x=>x.id===id?saved:x):[saved].concat(s.tasks);const ids=Array.from(f.querySelector('[name=attachments]')?.selectedOptions||[]).map(x=>x.value);await attachments(s,id,ids);s.editor=null;s.info='Task saved.';persist(s);draw(s)}catch(x){s.error=x.message;draw(s)}
+  if(!row.title)return;try{const saved=await write(s,'inspiro_tasks',row);s.tasks=s.tasks.some(x=>x.id===id)?s.tasks.map(x=>x.id===id?saved:x):[saved].concat(s.tasks);const ids=Array.from(f.querySelector('[name=attachments]')?.selectedOptions||[]).map(x=>x.value);await attachments(s,id,ids);s.editor=null;s.info=s.cloudBroken?'Saved on this device only.':'Task saved.';persist(s);draw(s)}catch(x){s.error=x.message;draw(s)}
  }else if(f.matches('[data-list-form]')){
   e.preventDefault();const d=new FormData(f),old=s.listEditor||{},row={...old,id:old.id||uid(),name:String(d.get('name')||'').trim(),color:d.get('color')||'#16845d',position:Number(old.position==null?s.lists.length:old.position)};if(!row.name)return;try{const saved=await write(s,'inspiro_task_lists',row);s.lists=s.lists.some(x=>x.id===row.id)?s.lists.map(x=>x.id===row.id?saved:x):s.lists.concat(saved);s.view='list:'+row.id;s.listEditor=null;persist(s);draw(s)}catch(x){s.error=x.message;draw(s)}
  }else if(f.matches('[data-sub-form]')){
