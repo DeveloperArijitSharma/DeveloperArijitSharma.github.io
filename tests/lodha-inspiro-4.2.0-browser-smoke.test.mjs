@@ -86,7 +86,9 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
     assert.ok(Date.now() - loginIntroStarted >= 8000, 'sign-in transition must run for at least eight seconds');
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
-    await page.waitForFunction(() => document.querySelector('#page-content h1')?.textContent === 'Overview');
+    await page.locator('#page-content h1').waitFor({ timeout: 15000 });
+    const initialHeading = await page.locator('#page-content h1').innerText();
+    assert.equal(initialHeading, 'Overview', 'initial demo page should render: ' + (await page.locator('#page-content').innerText()) + ' | browser errors: ' + JSON.stringify(pageErrors));
 
     assert.equal(await page.locator('#environment-tag').innerText(), 'v6.0.1');
 
