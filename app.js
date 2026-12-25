@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '6.0.0';
+  const APP_VERSION = '6.0.1';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
