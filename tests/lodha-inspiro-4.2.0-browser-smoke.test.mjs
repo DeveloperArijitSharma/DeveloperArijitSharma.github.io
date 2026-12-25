@@ -86,9 +86,16 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
     assert.ok(Date.now() - loginIntroStarted >= 8000, 'sign-in transition must run for at least eight seconds');
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
-    await page.locator('#page-content h1').waitFor({ timeout: 15000 });
-    const initialHeading = await page.locator('#page-content h1').innerText();
-    assert.equal(initialHeading, 'Overview', 'initial demo page should render: ' + (await page.locator('#page-content').innerText()) + ' | browser errors: ' + JSON.stringify(pageErrors));
+    await page.waitForTimeout(1200);
+    const initialPageState = await page.evaluate(() => ({
+      shellClass: document.querySelector('#app-shell')?.className,
+      contentText: document.querySelector('#page-content')?.innerText,
+      contentHtml: document.querySelector('#page-content')?.innerHTML?.slice(0,2400),
+      authClass: document.querySelector('#auth-screen')?.className,
+      splashClass: document.querySelector('#inspiro-splash')?.className
+    }));
+    const initialHeading = await page.locator('#page-content h1').textContent().catch(() => '');
+    assert.equal(initialHeading, 'Overview', 'initial demo page should render: ' + JSON.stringify(initialPageState) + ' | browser errors: ' + JSON.stringify(pageErrors));
 
     assert.equal(await page.locator('#environment-tag').innerText(), 'v6.0.1');
 
