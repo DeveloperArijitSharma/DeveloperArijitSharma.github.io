@@ -94,6 +94,26 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
 
     assert.equal(await page.locator('#environment-tag').innerText(), 'v8.0.0');
 
+    // Verify the shared notification centre can read, mark and clear demo notifications.
+    await page.evaluate(() => window.InspiroNotify('8.0.0 QA notification', 'Notification centre browser test.', '8.0.0-qa-notification'));
+    await page.locator('#notification-center-open').click();
+    await page.getByText('8.0.0 QA notification', { exact: true }).waitFor();
+    await page.locator('[data-action="mark-all-notifications-read"]').click();
+    await page.waitForFunction(() => document.querySelector('.in-notification-row')?.classList.contains('is-read'));
+    await page.locator('[data-action="clear-notification-history"]').click();
+    await page.locator('#notification-center-open').click();
+    await page.getByText('You are all caught up', { exact: true }).waitFor();
+    await page.locator('[data-action="close-modal"]').click();
+
+    // Verify the alarm workspace renders a moving analogue clock and local digital time.
+    await page.locator('.nav-item[data-page="alarms"]').click();
+    await page.locator('.clock-face').waitFor();
+    await page.waitForFunction(() => {
+      const value = document.querySelector('#in-clock-digital')?.textContent || '';
+      return value && value !== '--:--:--';
+    });
+    assert.ok((await page.locator('#in-clock-date').innerText()).length > 0, 'alarm clock should show the local date');
+
     const pages = [
       ['overview', 'Overview'],
       ['ai-tools', 'AI study tools'],
