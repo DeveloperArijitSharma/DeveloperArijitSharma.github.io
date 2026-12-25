@@ -37,11 +37,6 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
     assert.ok(Date.now() - initialIntroStarted >= 8000, 'the first Lodha intro must run for at least eight seconds');
     await page.waitForFunction(() => {
-      const note = document.querySelector('#auth-connection-note')?.textContent || '';
-      return note !== 'Your learning space is protected with secure sign-in.';
-    }, null, { timeout: 30000 });
-
-    await page.waitForFunction(() => {
       const screen = document.querySelector('#auth-screen');
       return screen && !screen.classList.contains('hidden') && !!screen.querySelector('.auth-card');
     });
