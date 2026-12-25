@@ -8,7 +8,7 @@ const read=name=>readFile(path.join(root,name),'utf8');
 test('Calendar is connected and responsive',async()=>{
  const html=await read('index.html'),app=await read('app.js'),css=await read('calendar.css'),js=await read('calendar.js');
  assert.match(html,/data-page="calendar"/);assert.match(html,/calendar\.js\?v=6\.0\.1/);assert.match(app,/case'calendar':window\.InspiroCalendar\.mount/);
- for(const item of ['month','week','day','agenda','year','repeat_rule','inspiro_tasks','classroom_assignments','data-cal-form'])assert.ok(js.includes(item),'missing '+item);
+ for(const item of ["'calToday' in d","'calPrev' in d","'calNext' in d",'month','week','day','agenda','year','repeat_rule','inspiro_tasks','classroom_assignments','data-cal-form'])assert.ok(js.includes(item),'missing '+item);
  assert.match(css,/@media\(max-width:650px\)/);
 });
 test('Calendar database has private personal rows and staff-only school creation',async()=>{
