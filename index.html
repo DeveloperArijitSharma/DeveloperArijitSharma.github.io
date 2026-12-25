@@ -22,6 +22,19 @@
   <script defer src="app.js?v=6.0.0"></script>
 </head>
 <body>
+
+  <section id="inspiro-splash" class="inspiro-splash hidden" role="status" aria-live="polite" aria-hidden="true">
+    <div class="inspiro-splash-noise"></div>
+    <div class="inspiro-splash-content">
+      <div class="inspiro-splash-brand"><img src="assets/brand/lodha-inspiro-mark.svg" alt=""><span>LODHA <b>INSPIRO</b></span></div>
+      <div class="inspiro-splash-wordmark">INSPIRO<span>.</span></div>
+      <p class="inspiro-splash-subtitle">YOUR SCHOOL. YOUR SPACE. YOUR WAY.</p>
+      <div class="inspiro-splash-progress-track"><span id="inspiro-splash-progress"></span></div>
+      <div class="inspiro-splash-meta"><span id="inspiro-splash-status">PREPARING YOUR WORKSPACE</span><strong id="inspiro-splash-percent">0%</strong></div>
+      <div class="inspiro-splash-footer">A BETTER WAY TO LEARN AND CONNECT</div>
+    </div>
+  </section>
+
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="liquid-cursor" class="liquid-cursor" aria-hidden="true"></div>
 
@@ -111,6 +124,7 @@
         </div>
         <div class="topbar-actions">
           <button id="global-search-open" class="search-trigger"><span data-icon="search"></span><span>Search workspace...</span><kbd>Ctrl K</kbd></button>
+          <button class="icon-button topbar-icon notification-center-button" id="notification-center-open" data-action="open-notification-center" title="Notifications" aria-label="Notifications"><span data-icon="bell"></span><span id="notification-badge" class="notification-badge hidden"></span></button>
           <button class="icon-button topbar-icon" id="help-button" title="Help"><span data-icon="circle-help"></span></button>
           <button class="icon-button topbar-icon" id="theme-toggle" title="Toggle theme"><span data-icon="sun-moon"></span></button>
           <div class="topbar-divider"></div>
