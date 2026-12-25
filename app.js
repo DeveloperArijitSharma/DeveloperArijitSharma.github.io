@@ -2397,7 +2397,7 @@
         case'delete-mail-draft':{if(isLive()){const {error}=await supa.from('school_mail_messages').delete().eq('id',id).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}else{local.mailMessages=local.mailMessages.filter(m=>m.id!==id);saveLocal();}selectedMailId=null;await renderPage();break;}
         case'alarm-toggle':await toggleAlarm(id,target.checked);break;
         case'alarm-delete':await deleteAlarm(id);break;
-        case'enable-alarm-notifications':{const alarmPermission=await requestInspiroNotifications();playAlarmTone();toast(alarmPermission==='granted'?'Alarm sound and browser notifications are enabled. Keep this tab open for alarms.':alarmPermission==='unsupported'?'In-app alerts are enabled; this browser has no system notifications.':'In-app alerts are enabled. Browser permission can be changed in site settings.',alarmPermission==='granted'?'success':'error');break;}
+        case'enable-alarm-notifications':{playAlarmTone();const alarmPermission=await requestInspiroNotifications();toast(alarmPermission==='granted'?'Alarm sound and browser notifications are enabled. Keep this tab open for alarms.':alarmPermission==='unsupported'?'In-app alerts are enabled; this browser has no system notifications.':'In-app alerts are enabled. Browser permission can be changed in site settings.',alarmPermission==='granted'?'success':'error');break;}
         case'google-signin':await handleGoogleSignIn();break;
         case'enable-notifications':enableBrowserNotifications();break;
         case'open-notification-center':openNotificationCenter();break;
