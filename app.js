@@ -555,7 +555,7 @@
     connection?.addEventListener?.('change',applyPerformanceMode);
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',applyPerformanceMode);
     $$('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
-    $$$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.page)));
+    $$('.nav-item').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.page)));
     $('#auth-switch').addEventListener('click',()=>setAuthMode(!authIsSignup));
     $('#auth-form').addEventListener('submit',handleAuthSubmit);
     $('#google-signin')?.addEventListener('click',handleGoogleSignIn);
@@ -620,7 +620,7 @@
   }
   function navigate(page){
     if(!page)return;if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
-    $$$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
+    $$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
     const nestedLabels={ai:'Inspiro AI',tests:'AI mock tests',calls:'Messages · Calls'};
     const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||nestedLabels[page]||'Overview';$('#breadcrumb-current').textContent=label;
     renderPage();
@@ -2687,7 +2687,7 @@
       const id=event.target.dataset.fileSelect;if(event.target.checked)fileSelected.add(id);else fileSelected.delete(id);
       const controls=$('.files-bulk-controls');if(controls){controls.innerHTML='<button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'');}
     }
-    if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
+    if(event.target.id==='student-directory-search'){const q=event.target.value.trim().toLowerCase();$$('[data-student-search]').forEach(row=>{row.hidden=!row.dataset.studentSearch.includes(q);});}
   }
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
