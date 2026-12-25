@@ -47,6 +47,11 @@
     'send':'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
     'paperclip':'<path d="m21.4 11.1-8.5 8.5a5.7 5.7 0 0 1-8-8l9.2-9.2a3.8 3.8 0 0 1 5.4 5.4l-9.2 9.2a1.9 1.9 0 0 1-2.7-2.7l8.5-8.5"/>',
     'calendar':'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    'calendar-days':'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
+    'calendar-clock':'<rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 2v4m6-4v4M3 10h14"/><circle cx="18" cy="17" r="4"/><path d="M18 15v2l1.2 1"/>',
+    'alarm-clock':'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6m17-3 3 3M7 21l-2 2m12-2 2 2"/>',
+    'mail':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    'folder-open':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v1H8a2 2 0 0 0-1.8 1.1L4 17.5A2 2 0 0 1 2 15.7V7Z"/><path d="m7 12-2.4 6.1A1.4 1.4 0 0 0 6 20h12a2 2 0 0 0 1.8-1.1L22 12H7Z"/>',
     'clock':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     'database':'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     'activity':'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
@@ -130,17 +135,17 @@
   let aiPendingFiles = [];
   let currentAnnouncementRows = [];
   let messageChannel = null;
-  let notificationChannel = null;
-  let notificationTimer = null;
-  let notificationOwnerId = null;
-  let notificationRows = [];
-  let notificationSetupWarning = '';
+  let notificationSyncTimer = null;
+  let notificationSyncChannel = null;
+  let notificationSyncOwnerId = null;
   let offlineDbPromise = null;
   let authIsSignup = false;
   let settingsTab = 'profile';
   let pageCache = {};
   let busy = false;
   let shellOpening = false;
+  let introPromise = null;
+  let alarmAudioContext = null;
   let shellReady = false;
   let activeShellUserId = null;
   let authBootstrapComplete = false;
@@ -182,95 +187,153 @@
     $('#connection-dot').style.background='var(--brand)';
     $('#connection-action').textContent='Profile';
   }
+  function playInspiroIntro(){
+    if(introPromise)return introPromise;
+    const splash=$('#inspiro-splash');if(!splash)return Promise.resolve();
+    splash.classList.remove('hidden','is-leaving');splash.setAttribute('aria-hidden','false');
+    const progress=$('#inspiro-splash-progress'),percent=$('#inspiro-splash-percent'),status=$('#inspiro-splash-status'),started=performance.now();
+    introPromise=new Promise(resolve=>{
+      const tick=now=>{
+        const ratio=Math.min(1,(now-started)/8200),value=Math.round(ratio*100);
+        if(progress)progress.style.width=value+'%';if(percent)percent.textContent=value+'%';
+        if(status)status.textContent=value<28?'PREPARING YOUR WORKSPACE':value<62?'SYNCING YOUR LEARNING SPACE':value<92?'SETTING THINGS IN PLACE':'READY';
+        if(ratio<1){requestAnimationFrame(tick);return;}
+        setTimeout(()=>{splash.classList.add('is-leaving');setTimeout(()=>{splash.classList.add('hidden');splash.setAttribute('aria-hidden','true');splash.classList.remove('is-leaving');introPromise=null;resolve();},520);},220);
+      };requestAnimationFrame(tick);
+    });return introPromise;
+  }
   async function showShell(){
     const requestedUserId=session?.user?.id||null;
     if(shellOpening)return;
     if(shellReady&&activeShellUserId===requestedUserId&&!$('#app-shell').classList.contains('hidden'))return;
     shellOpening=true;
     try{
+      await playInspiroIntro();
       $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');schoolRole='student';
       if(isLive()){try{await getSchoolRole();}catch(error){console.warn('School role lookup:',error);schoolRole='student';}}
-      if(!hasSchoolWorkspaceAccess()&&currentPage==='admin')currentPage='overview';
-      updateUserChrome();updateWorkspaceNavigation();await renderPage();startNotificationSystem();
+      if(schoolRole!=='admin'&&currentPage==='admin')currentPage='overview';
+      updateUserChrome();updateWorkspaceNavigation();updateNotificationBadge();await renderPage();startNotificationSync();
       activeShellUserId=requestedUserId;shellReady=true;
     }finally{shellOpening=false;}
   }
   function showAuth(){
-    stopNotificationSystem();
+    stopNotificationSync();
     shellReady=false;activeShellUserId=null;
     schoolRole='student';document.body.classList.remove('admin-mode');
     $('#app-shell').classList.add('hidden');
     $('#auth-screen').classList.remove('hidden');
+    updateWorkspaceNavigation();
+    void playInspiroIntro();
   }
   function toast(message,type='success'){
-    const node=document.createElement('div');node.className='toast'+(type==='error'?' error':'');node.innerHTML='<span class="toast-mark"></span><span>'+esc(message)+'</span>';$('#toast-region').append(node);setTimeout(()=>node.remove(),3700);
+    const node=document.createElement('div');node.className=`toast ${type==='error'?'error':''}`;node.innerHTML=`<span class="toast-mark"></span><span>${esc(message)}</span>`;$('#toast-region').append(node);setTimeout(()=>node.remove(),3700);
+  }
+  function notificationRows(){
+    prefs.inspiroNotificationHistory=prefs.inspiroNotificationHistory||{};
+    const key=userId();prefs.inspiroNotificationHistory[key]=Array.isArray(prefs.inspiroNotificationHistory[key])?prefs.inspiroNotificationHistory[key]:[];
+    return prefs.inspiroNotificationHistory[key];
   }
   function updateNotificationBadge(){
-    const badge=$('#notifications-count'),button=$('#notifications-button');
-    const unread=notificationRows.filter(row=>!row.read_at).length;
-    if(badge){badge.textContent=unread>9?'9+':String(unread);badge.hidden=unread===0;}
-    if(button)button.setAttribute('aria-label',unread?unread+' unread notifications':'Notifications');
+    const rows=notificationRows(),unread=rows.filter(row=>!row.read_at).length,badge=$('#notification-badge');
+    if(badge){badge.textContent=unread>99?'99+':String(unread);badge.classList.toggle('hidden',unread===0);badge.setAttribute('aria-label',unread+' unread notifications');}
   }
-  async function refreshNotificationRows(){
+  function notifyInspiro(title,body,tag=''){
+    const rows=notificationRows();
+    if(tag&&rows.some(row=>row.tag===tag&&Date.now()-new Date(row.created_at).getTime()<86400000))return false;
+    const item={id:uid(),title:String(title||'Lodha Inspiro'),body:String(body||''),tag:String(tag||''),created_at:nowIso(),read_at:null};
+    rows.unshift(item);rows.splice(60);persistPrefs();updateNotificationBadge();
+    if('Notification'in window&&Notification.permission==='granted'){
+      const options={body:item.body,tag:item.tag||item.id,icon:'assets/brand/lodha-inspiro-mark.svg',badge:'assets/brand/lodha-inspiro-mark.svg'};
+      if('serviceWorker'in navigator&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(reg=>reg.showNotification(item.title,options)).catch(()=>{try{new Notification(item.title,options)}catch{}});
+      else{try{new Notification(item.title,options)}catch(error){console.debug('Browser notification unavailable:',error.message);}}
+    }
+    return true;
+  }
+  window.InspiroNotify=notifyInspiro;
+  async function requestInspiroNotifications(){if(!('Notification'in window))return 'unsupported';if(Notification.permission==='default')return await Notification.requestPermission();return Notification.permission;}
+  async function refreshCloudNotificationHistory(){
+    if(!isLive())return;
     try{
-      if(!session){notificationRows=[];notificationSetupWarning='';}
-      else if(!isLive()){notificationRows=(Array.isArray(local.notifications)?local.notifications:[]).slice(0,40);notificationSetupWarning='';}
-      else{
-        const {data,error}=await supa.from('inspiro_notifications').select('id,recipient_id,actor_id,notification_type,title,body,target_page,entity_id,metadata,read_at,created_at').eq('recipient_id',userId()).order('created_at',{ascending:false}).limit(40);
-        if(error)throw error;notificationRows=data||[];notificationSetupWarning='';
+      const {data,error}=await supa.from('inspiro_notifications')
+        .select('id,recipient_id,actor_id,notification_type,title,body,target_page,entity_id,metadata,read_at,archived_at,created_at').is('archived_at',null)
+        .eq('recipient_id',userId()).order('created_at',{ascending:false}).limit(60);
+      if(error)throw error;
+      const rows=notificationRows();
+      for(const remote of data||[]){
+        const key='cloud:'+remote.id;
+        let item=rows.find(row=>row.id===key||row.remote_id===remote.id);
+        if(!item){
+          item={id:key,remote_id:remote.id,title:remote.title,body:remote.body,tag:key,target_page:remote.target_page,entity_id:remote.entity_id,created_at:remote.created_at,read_at:remote.read_at||null};
+          rows.push(item);
+        }else{
+          item.title=remote.title;item.body=remote.body;item.target_page=remote.target_page;item.entity_id=remote.entity_id;
+          item.created_at=remote.created_at;item.read_at=remote.read_at||item.read_at||null;
+        }
       }
-    }catch(error){
-      notificationRows=[];
-      notificationSetupWarning=/inspiro_notifications|schema cache|does not exist|not found/i.test(error.message||'')
-        ?'Notification storage is not installed yet. Apply database/20261225090000_lodha_inspiro_8_0_0_foundation.sql in Supabase.'
-        :'Notifications could not be loaded. Check your connection and try again.';
-      console.warn('Inspiro notifications:',error.message);
-    }
-    updateNotificationBadge();return notificationRows;
+      rows.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));rows.splice(60);
+      persistPrefs();updateNotificationBadge();
+    }catch(error){console.warn('Cloud notification sync:',error.message);}
   }
-  function stopNotificationSystem(){
-    if(notificationTimer){clearInterval(notificationTimer);notificationTimer=null;}
-    if(notificationChannel&&supa){try{supa.removeChannel(notificationChannel);}catch{}}
-    notificationChannel=null;notificationOwnerId=null;notificationRows=[];updateNotificationBadge();
+  function stopNotificationSync(){
+    if(notificationSyncTimer){clearInterval(notificationSyncTimer);notificationSyncTimer=null;}
+    if(notificationSyncChannel&&supa){try{supa.removeChannel(notificationSyncChannel);}catch{}}
+    notificationSyncChannel=null;notificationSyncOwnerId=null;
   }
-  function startNotificationSystem(){
-    if(!session)return;
-    const owner=userId();if(notificationTimer&&notificationOwnerId===owner)return;
-    stopNotificationSystem();notificationOwnerId=owner;
-    void refreshNotificationRows();
-    notificationTimer=window.setInterval(()=>{if(!document.hidden)void refreshNotificationRows();},45000);
-    if(isLive()&&supa){
-      try{
-        notificationChannel=supa.channel('inspiro-notifications-'+owner)
-          .on('postgres_changes',{event:'INSERT',schema:'public',table:'inspiro_notifications',filter:'recipient_id=eq.'+owner},payload=>{
-            if(payload&&payload.new){notificationRows=[payload.new,...notificationRows.filter(row=>row.id!==payload.new.id)].slice(0,40);updateNotificationBadge();toast(payload.new.title||'New Inspiro notification.');}
-          }).subscribe();
-      }catch(error){console.debug('Notification live updates unavailable:',error.message);}
-    }
-  }
-  async function openNotificationCenter(){
-    await refreshNotificationRows();
-    const rows=notificationRows.map(row=>'<button type="button" class="notification-row '+(!row.read_at?'unread':'')+'" data-action="open-notification" data-id="'+esc(row.id)+'"><span class="notification-row-mark"></span><span class="notification-row-copy"><strong>'+esc(row.title||'Inspiro update')+'</strong><span>'+esc(row.body||'')+'</span><small>'+esc(row.created_at?new Date(row.created_at).toLocaleString():'')+'</small></span>'+(!row.read_at?'<span class="notification-unread-dot" aria-label="Unread"></span>':'')+'</button>').join('');
-    const content=(notificationSetupWarning?'<p class="notification-warning">'+esc(notificationSetupWarning)+'</p>':'')+
-      (rows||'<div class="notification-empty"><strong>You are all caught up.</strong><span>Classroom assignments, feedback and class notices will appear here.</span></div>');
-    modal('Notifications','<div class="notification-list">'+content+'</div>',{wide:true,footer:'<button class="button button-secondary" data-action="mark-all-notifications-read" '+(notificationRows.some(row=>!row.read_at)?'':'disabled')+'>Mark all as read</button><button class="button button-primary" data-action="close-modal">Done</button>'});
-  }
-  async function openInspiroNotification(id){
-    const row=notificationRows.find(item=>String(item.id)===String(id));if(!row)return;
-    if(!row.read_at){
-      if(isLive()){const {error}=await supa.from('inspiro_notifications').update({read_at:nowIso()}).eq('id',row.id).eq('recipient_id',userId());if(error)throw error;}
-      else{row.read_at=nowIso();local.notifications=notificationRows;saveLocal();}
-    }
-    const destination=['classwork','tasks','files','calendar','messages','announcements','mail','overview'].includes(row.target_page)?row.target_page:'overview';
-    closeModal();await refreshNotificationRows();navigate(destination);
+  function startNotificationSync(){
+    if(!isLive())return;
+    const owner=userId();if(notificationSyncTimer&&notificationSyncOwnerId===owner)return;
+    stopNotificationSync();notificationSyncOwnerId=owner;
+    void refreshCloudNotificationHistory();
+    notificationSyncTimer=window.setInterval(()=>{if(!document.hidden)void refreshCloudNotificationHistory();},45000);
+    try{
+      notificationSyncChannel=supa.channel('inspiro-notifications-'+owner)
+        .on('postgres_changes',{event:'INSERT',schema:'public',table:'inspiro_notifications',filter:'recipient_id=eq.'+owner},payload=>{
+          if(!payload||!payload.new)return;
+          const rows=notificationRows(),remote=payload.new,key='cloud:'+remote.id;
+          if(!rows.some(row=>row.id===key||row.remote_id===remote.id)){
+            rows.unshift({id:key,remote_id:remote.id,title:remote.title,body:remote.body,tag:key,target_page:remote.target_page,entity_id:remote.entity_id,created_at:remote.created_at,read_at:remote.read_at||null});
+            rows.splice(60);persistPrefs();updateNotificationBadge();toast(remote.title||'New Lodha Inspiro notification.');
+            if('Notification'in window&&Notification.permission==='granted'){
+              try{const options={body:remote.body||'',tag:key,icon:'assets/brand/lodha-inspiro-mark.svg'};if('serviceWorker'in navigator&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(reg=>reg.showNotification(remote.title||'Lodha Inspiro',options)).catch(()=>{});else new Notification(remote.title||'Lodha Inspiro',options);}catch{}
+            }
+          }
+        }).subscribe();
+    }catch(error){console.debug('Cloud notification realtime unavailable:',error.message);}
   }
   async function markAllNotificationsRead(){
-    const unread=notificationRows.filter(row=>!row.read_at);if(!unread.length)return;
-    if(isLive()){
-      const {error}=await supa.from('inspiro_notifications').update({read_at:nowIso()}).eq('recipient_id',userId()).is('read_at',null);if(error)throw error;
-    }else{notificationRows.forEach(row=>{if(!row.read_at)row.read_at=nowIso();});local.notifications=notificationRows;saveLocal();}
-    await refreshNotificationRows();toast('All notifications marked as read.');
+    const rows=notificationRows(),remoteIds=rows.filter(row=>row.remote_id&&!row.read_at).map(row=>row.remote_id);
+    if(isLive()&&remoteIds.length){
+      const {error}=await supa.from('inspiro_notifications').update({read_at:nowIso()}).eq('recipient_id',userId()).is('read_at',null);
+      if(error)throw error;
+    }
+    const timestamp=nowIso();rows.forEach(row=>{if(!row.read_at)row.read_at=timestamp;});
+    persistPrefs();updateNotificationBadge();toast('All notifications marked as read.');
   }
+  async function openInspiroNotification(id){
+    const rows=notificationRows(),item=rows.find(row=>String(row.id)===String(id));if(!item)return;
+    if(!item.read_at){
+      if(isLive()&&item.remote_id){const {error}=await supa.from('inspiro_notifications').update({read_at:nowIso()}).eq('id',item.remote_id).eq('recipient_id',userId());if(error)throw error;}
+      item.read_at=nowIso();persistPrefs();updateNotificationBadge();
+    }
+    const destination=['overview','classwork','tasks','files','calendar','messages','announcements','mail','alarms','notebooks','ai-tools','planner'].includes(item.target_page)?item.target_page:'overview';
+    closeModal();if(item.target_page)navigate(destination);
+  }
+  async function openNotificationCenter(){
+    await refreshCloudNotificationHistory();
+    const rows=notificationRows().slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    const body=rows.length
+      ?'<div class="in-notification-list">'+rows.map(row=>'<button type="button" class="in-notification-row '+(row.read_at?'is-read':'')+'" data-action="open-inspiro-notification" data-id="'+esc(row.id)+'"><span class="in-notification-dot"></span><div><strong>'+esc(row.title)+'</strong><p>'+esc(row.body)+'</p><small>'+esc(new Date(row.created_at).toLocaleString())+'</small></div></button>').join('')+'</div>'
+      :'<div class="in-notification-empty"><span>'+icon('bell')+'</span><strong>You are all caught up</strong><p>Class announcements, assignments and teacher feedback will appear here.</p></div>';
+    modal('Notifications',body,{wide:true,footer:'<button class="button button-secondary" data-action="mark-all-notifications-read">Mark all as read</button><button class="button button-secondary" data-action="clear-notification-history">Clear history</button><button class="button button-primary" data-action="close-modal">Done</button>'});
+  }
+  async function clearNotificationHistory(){
+    if(isLive()){
+      const {error}=await supa.from('inspiro_notifications').update({read_at:nowIso(),archived_at:nowIso()}).eq('recipient_id',userId()).is('archived_at',null);
+      if(error)throw error;
+    }
+    prefs.inspiroNotificationHistory=prefs.inspiroNotificationHistory||{};prefs.inspiroNotificationHistory[userId()]=[];persistPrefs();updateNotificationBadge();closeModal();
+  }
+  function enableBrowserNotifications(){requestInspiroNotifications().then(permission=>{const message=permission==='granted'?'Browser notifications are enabled. Keep Lodha Inspiro open for scheduled reminders.':permission==='unsupported'?'This browser does not support system notifications. In-app alerts will still appear.':'Browser permission was not granted. In-app alerts will still appear.';toast(message,permission==='granted'?'success':'error');}).catch(error=>toast(error.message,'error'));}
   function setAuthMode(signup){
     authIsSignup=signup;$('#auth-title').textContent=signup?'Create your Inspiro account':'Welcome back, student';$('#auth-subtitle').textContent=signup?'Set up your student workspace.':'Sign in to continue to your workspace.';$('#auth-submit').innerHTML=signup?'Create account <span class="button-arrow">↗</span>':'Sign in <span class="button-arrow">↗</span>';$('#auth-switch-copy').textContent=signup?'Already have an account?':'New to Inspiro?';$('#auth-switch').textContent=signup?'Sign in':'Create an account';$('#auth-name-label').classList.toggle('hidden',!signup);$('#auth-name').classList.toggle('hidden',!signup);$('#auth-name').required=signup;$('#auth-password').autocomplete=signup?'new-password':'current-password';
   }
@@ -564,8 +627,8 @@
   }
 
   async function boot(){
-    const startupStartedAt=performance.now();
-    applyTheme();applyPerformanceMode();setAuthMode(false);initLiquidCursor();
+    void playInspiroIntro();
+    applyTheme();applyPerformanceMode();setAuthMode(false);initLiquidCursor();updateNotificationBadge();
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
     connection?.addEventListener?.('change',applyPerformanceMode);
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',applyPerformanceMode);
@@ -611,8 +674,6 @@
     }else if(demoSaved){isDemo=true;session={user:{id:'demo-user',email:'student@demo.in',user_metadata:{username:'Student'}}};await showShell();}
     else showAuth();
     authBootstrapComplete=true;
-    const startup=$('#inspiro-startup');
-    if(startup){await sleep(Math.max(0,8000-(performance.now()-startupStartedAt)));startup.classList.add('startup-exit');window.setTimeout(()=>startup.remove(),450);}
   }
   async function handleAuthSubmit(event){
     event.preventDefault();
@@ -785,11 +846,18 @@
       '<div class="grid grid-2 feature-columns"><section class="panel"><div class="panel-header"><div><div class="panel-title">Upcoming</div><div class="panel-subtitle">'+pending.length+' remaining</div></div></div><div class="feature-list">'+(pending.map(r=>'<article class="feature-list-row"><span class="feature-list-icon">'+icon('calendar')+'</span><div class="feature-list-copy"><strong>'+esc(r.title)+'</strong><small>'+esc(r.note||'')+'</small><time>'+esc(fmtTime(r.due_at))+'</time></div><button class="icon-action" title="Mark completed" aria-label="Mark completed" data-action="reminder-done" data-id="'+esc(r.id)+'">'+icon('check')+'</button><button class="icon-action danger-action" title="Delete reminder" aria-label="Delete reminder" data-action="reminder-delete" data-id="'+esc(r.id)+'">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><h3>No upcoming reminders</h3><p>Add a task above to keep your study schedule organised.</p></div>')+'</div></section><section class="panel"><div class="panel-header"><div><div class="panel-title">Completed</div><div class="panel-subtitle">'+done.length+' finished</div></div></div><div class="feature-list">'+(done.map(r=>'<article class="feature-list-row is-complete"><span class="feature-list-icon">'+icon('check-circle')+'</span><div class="feature-list-copy"><strong>'+esc(r.title)+'</strong><small>'+esc(fmtTime(r.due_at))+'</small></div><button class="icon-action danger-action" title="Delete reminder" aria-label="Delete reminder" data-action="reminder-delete" data-id="'+esc(r.id)+'">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><p>Completed reminders will appear here.</p></div>')+'</div></section></div></div>';
   }
   async function checkDueReminders(){
-    if(!session||!('Notification' in window)||Notification.permission!=='granted')return;
-    try{const rows=await fetchReminders(),now=Date.now();for(const item of rows){if(item.completed||item.notification_sent||!item.due_at||new Date(item.due_at).getTime()>now)continue;new Notification('Study reminder',{body:item.title,tag:'study-'+item.id});if(isLive())await supa.from('student_reminders').update({notification_sent:true}).eq('id',item.id);else{const localItem=local.reminders.find(x=>x.id===item.id);if(localItem)localItem.notification_sent=true;saveLocal();}}}
-    catch(error){console.debug('Reminder check:',error.message);}
+    if(!session)return;
+    try{
+      const rows=await fetchReminders(),now=Date.now();
+      for(const item of rows){
+        if(item.completed||item.notification_sent||!item.due_at||new Date(item.due_at).getTime()>now)continue;
+        notifyInspiro('Study reminder',item.title,'study-'+item.id);
+        if(isLive()){const {error}=await supa.from('student_reminders').update({notification_sent:true}).eq('id',item.id).eq('owner_id',userId());if(error)throw error;}
+        else{const localItem=local.reminders.find(x=>x.id===item.id);if(localItem)localItem.notification_sent=true;saveLocal();}
+      }
+    }catch(error){console.debug('Reminder check:',error.message);}
   }
-  function startReminderMonitor(){if(window.__inspiroReminderTimer)return;window.__inspiroReminderTimer=window.setInterval(()=>{if(!document.hidden)checkDueReminders();},60000);}
+  function startReminderMonitor(){if(window.__inspiroReminderTimer)return;void checkDueReminders();window.__inspiroReminderTimer=window.setInterval(()=>{void checkDueReminders();},30000);}
   async function loadMockTests(){
     if(!isLive())return local.mockTests||[];
     const {data,error}=await supa.from('ai_mock_tests').select('*').eq('owner_id',userId()).order('created_at',{ascending:false});if(error)throw error;return data||[];
@@ -876,16 +944,18 @@
     const {data,error}=await supa.from('school_user_roles').select('role').eq('user_id',activeUserId).maybeSingle();
     if(error)throw error;schoolRole=data?.role||'student';return schoolRole;
   }
-  function hasSchoolWorkspaceAccess(){return ['admin','teacher','staff','coordinator','counselor','librarian','office'].includes(schoolRole);}
   function updateWorkspaceNavigation(){
-    const admin=schoolRole==='admin',canSeeSchoolTools=hasSchoolWorkspaceAccess();
-    document.body.classList.toggle('admin-mode',admin);
-    const caption=$('.app-brand-text span');if(caption)caption.textContent=admin?'SCHOOL ADMINISTRATION':schoolRole==='student'?'STUDENT WORKSPACE':'SCHOOL STAFF WORKSPACE';
+    const admin=schoolRole==='admin';document.body.classList.toggle('admin-mode',admin);
+    const caption=$('.app-brand-text span');if(caption)caption.textContent=admin?'SCHOOL ADMINISTRATION':'STUDENT WORKSPACE';
     const workspace=$('.workspace-meta strong');if(workspace)workspace.textContent=admin?'School Control Center':'Inspiro Workspace';
-    const labels={overview:admin?'Admin dashboard':'Overview',admin:admin?'School management':canSeeSchoolTools?'School tools':'School admin',announcements:'Announcements',settings:admin?'Admin settings':'Settings'};
-    $('.nav-item').forEach(item=>{const label=$('.nav-label',item);if(label&&labels[item.dataset.page])label.textContent=labels[item.dataset.page];});
-    const adminNav=$('.nav-item[data-page="admin"]');if(adminNav){adminNav.classList.toggle('role-hidden',!canSeeSchoolTools);adminNav.setAttribute('aria-hidden',String(!canSeeSchoolTools));}
+    const labels={overview:admin?'Admin dashboard':'Overview',admin:'School management',announcements:'Announcements',settings:admin?'Admin settings':'Settings'};
+    $$('.nav-item').forEach(item=>{
+      const label=$('.nav-label',item);if(label&&labels[item.dataset.page])label.textContent=labels[item.dataset.page];
+      if(item.dataset.page==='admin'){item.hidden=!admin;item.setAttribute('aria-hidden',String(!admin));item.tabIndex=admin?0:-1;}
+    });
+    if(!admin&&currentPage==='admin')currentPage='overview';
     const mode=$('#workspace-mode-label');if(mode)mode.textContent=admin?'School administrator':schoolRole!=='student'?'School staff':'Student workspace';
+    const nav=$('.side-nav');if(nav)nav.dataset.role=admin?'admin':schoolRole==='student'?'student':'staff';
   }
   async function renderAdminDashboard(root){
     if(!isLive()){root.innerHTML='<div class="page-wrap">'+pageHeading('School Control Center','Sign in with a verified school administrator account to continue.')+'<div class="key-warning">Demo mode cannot access school administration.</div></div>';return;}
@@ -1267,31 +1337,23 @@
   function playAlarmTone(){
     try{
       const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
-      const context=new AudioContextClass();const oscillator=context.createOscillator(),gain=context.createGain();
-      oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(.16,context.currentTime+.03);gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.45);
-      oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+.48);oscillator.onended=()=>context.close();
+      alarmAudioContext=alarmAudioContext||new AudioContextClass();const context=alarmAudioContext;if(context.state==='suspended')void context.resume();
+      const sequence=[660,880,660,990],start=context.currentTime+.02;
+      sequence.forEach((frequency,index)=>{const oscillator=context.createOscillator(),gain=context.createGain(),at=start+index*.24;oscillator.type='sine';oscillator.frequency.value=frequency;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.13,at+.025);gain.gain.setValueAtTime(.13,at+.13);gain.gain.exponentialRampToValueAtTime(.0001,at+.19);oscillator.connect(gain);gain.connect(context.destination);oscillator.start(at);oscillator.stop(at+.2);});
     }catch(error){console.debug('Alarm sound unavailable:',error.message);}
   }
   async function checkDueAlarms(){
     if(!session)return;
-    const now=new Date(),time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-    const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-    try{
-      const rows=await loadAlarms();
-      for(const alarm of rows){
-        if(!alarm.enabled||alarm.time_local!==time||!(alarm.days||[]).includes(now.getDay())||alarm.last_triggered_on===today)continue;
-        if('Notification' in window&&Notification.permission==='granted')new Notification('Lodha Inspiro alarm',{body:alarm.label,tag:'alarm-'+alarm.id});
-        playAlarmTone();
-        if(isLive())await supa.from('student_alarms').update({last_triggered_on:today}).eq('id',alarm.id).eq('owner_id',userId());
-        else{const item=local.alarms.find(a=>a.id===alarm.id);if(item)item.last_triggered_on=today;saveLocal();}
-        toast('Alarm: '+alarm.label);
-      }
-    }catch(error){console.debug('Alarm monitor:',error.message);}
+    const now=new Date(),time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    try{const rows=await loadAlarms();for(const alarm of rows){
+      if(!alarm.enabled||alarm.time_local!==time||!(alarm.days||[]).includes(now.getDay())||alarm.last_triggered_on===today)continue;
+      notifyInspiro('Lodha Inspiro alarm',alarm.label,'alarm-'+alarm.id);playAlarmTone();
+      if(isLive()){const {error}=await supa.from('student_alarms').update({last_triggered_on:today}).eq('id',alarm.id).eq('owner_id',userId());if(error)throw error;}
+      else{const item=local.alarms.find(a=>a.id===alarm.id);if(item)item.last_triggered_on=today;saveLocal();}
+      toast('Alarm: '+alarm.label);
+    }}catch(error){console.debug('Alarm monitor:',error.message);}
   }
-  function startAlarmMonitor(){
-    if(window.__inspiroAlarmTimer)return;
-    window.__inspiroAlarmTimer=window.setInterval(()=>{if(!document.hidden)checkDueAlarms();},60000);
-  }
+  function startAlarmMonitor(){if(window.__inspiroAlarmTimer)return;void checkDueAlarms();window.__inspiroAlarmTimer=window.setInterval(()=>{void checkDueAlarms();},30000);}
   function updateInspiroClock(){
     const now=new Date(),hours=now.getHours(),minutes=now.getMinutes(),seconds=now.getSeconds();
     const hourAngle=((hours%12)+minutes/60)*30,minuteAngle=(minutes+seconds/60)*6,secondAngle=seconds*6;
@@ -1305,11 +1367,11 @@
   async function renderAlarms(root){
     let rows=[],problem='';try{rows=await loadAlarms();}catch(error){problem=error.message;}
     const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const list=rows.map(alarm=>'<article class="alarm-row"><div class="alarm-time">'+esc(alarm.time_local)+'</div><div class="alarm-copy"><strong>'+esc(alarm.label)+'</strong><small>'+(alarm.days||[]).map(d=>days[Number(d)]||'?').join(' · ')+'</small></div><label class="alarm-switch"><input type="checkbox" data-action="alarm-toggle" data-id="'+esc(alarm.id)+'" '+(alarm.enabled?'checked':'')+'><span></span></label><button class="icon-action danger-action" data-action="alarm-delete" data-id="'+esc(alarm.id)+'" title="Delete alarm">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('alarm-clock')+'</div><h3>No alarms set</h3><p>Create a repeating alarm for your school mornings or revision routine.</p></div>';
+    const list=rows.map(alarm=>'<article class="alarm-row '+(alarm.enabled?'is-enabled':'')+'"><div class="alarm-time"><span class="alarm-clock-mark">'+icon('alarm-clock')+'</span>'+esc(alarm.time_local)+'</div><div class="alarm-copy"><strong>'+esc(alarm.label)+'</strong><small>'+(alarm.days||[]).map(d=>days[Number(d)]||'?').join(' · ')+'</small></div><label class="alarm-switch"><input type="checkbox" data-action="alarm-toggle" data-id="'+esc(alarm.id)+'" '+(alarm.enabled?'checked':'')+'><span></span></label><button class="icon-action danger-action" data-action="alarm-delete" data-id="'+esc(alarm.id)+'" title="Delete alarm">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('alarm-clock')+'</div><h3>No alarms set</h3><p>Create a repeating alarm for your school mornings or revision routine.</p></div>';
     root.innerHTML='<div class="page-wrap">'+pageHeading('Alarms','Set repeating alarms for classes, study sessions and daily routines.','<button class="button button-secondary" data-action="enable-alarm-notifications">'+icon('bell')+' Enable alerts and sound</button>')+
+      '<section class="panel inspiro-clock-panel"><div class="clock-face" aria-label="Live analogue clock"><span class="clock-number n12">12</span><span class="clock-number n3">3</span><span class="clock-number n6">6</span><span class="clock-number n9">9</span><i class="clock-hand clock-hour" data-clock-hand="hour"></i><i class="clock-hand clock-minute" data-clock-hand="minute"></i><i class="clock-hand clock-second" data-clock-hand="second"></i><span class="clock-pin"></span></div><div class="clock-readout"><small>YOUR LOCAL TIME</small><strong id="in-clock-digital">--:--:--</strong><span id="in-clock-date"></span><p>Your alarms follow this device’s local time. Scheduled alerts run while the workspace stays open.</p></div></section>'+
       (problem?'<div class="key-warning">'+esc(problem)+'. Apply the v3.1 feature migration to enable cloud alarms.</div>':'')+
-      '<section class="panel inspiro-clock-panel"><div class="clock-face" data-clock-face aria-label="Live analogue clock"><span class="clock-number n12">12</span><span class="clock-number n3">3</span><span class="clock-number n6">6</span><span class="clock-number n9">9</span><i class="clock-hand clock-hour" data-clock-hand="hour"></i><i class="clock-hand clock-minute" data-clock-hand="minute"></i><i class="clock-hand clock-second" data-clock-hand="second"></i><span class="clock-pin"></span></div><div class="clock-readout"><small>YOUR LOCAL TIME</small><strong id="in-clock-digital">--:--:--</strong><span id="in-clock-date"></span><p>Your alarms follow this device’s local time. Keep Inspiro open to receive scheduled browser alerts.</p></div></section>'+
-      '<section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create an alarm</div><div class="panel-subtitle">Choose a time and the days you want it to repeat.</div></div></div>'+
+      '<section class="panel feature-form-panel"><div class="panel-header"><div><div class="panel-title">Create an alarm</div><div class="panel-subtitle">Alerts can ring while the website is open. Keep this browser tab open for scheduled alarms.</div></div></div>'+
       '<form data-form="create-alarm" class="form-stack feature-form"><div class="form-row"><div class="form-field"><label for="alarm-label">Alarm name</label><input class="text-input" id="alarm-label" maxlength="80" placeholder="School morning" required></div><div class="form-field"><label for="alarm-time">Time</label><input class="text-input" id="alarm-time" type="time" required></div></div>'+
       '<div class="form-field"><label>Repeat on</label><div class="alarm-days">'+days.map((d,i)=>'<label><input type="checkbox" name="alarm-day" value="'+i+'" '+(i>0&&i<6?'checked':'')+'><span>'+d+'</span></label>').join('')+'</div></div><button class="button button-primary" type="submit">'+icon('plus')+' Save alarm</button></form></section>'+
       '<section class="panel" style="margin-top:14px"><div class="panel-header"><div><div class="panel-title">Your alarms</div><div class="panel-subtitle">'+rows.length+' saved alarms</div></div></div><div class="alarm-list">'+list+'</div></section></div>';
@@ -2350,9 +2412,6 @@
     try{
       switch(action){
         case'close-modal':closeModal();break;
-        case'open-notifications':await openNotificationCenter();break;
-        case'open-notification':await openInspiroNotification(id);break;
-        case'mark-all-notifications-read':await markAllNotificationsRead();await openNotificationCenter();break;
         case'manage-dashboard-widgets':openDashboardWidgetsModal();break;
         case'show-shortcuts':showKeyboardShortcuts();break;
         case'compose-mail':openComposeMail();break;
@@ -2373,9 +2432,13 @@
         case'delete-mail-draft':{if(isLive()){const {error}=await supa.from('school_mail_messages').delete().eq('id',id).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}else{local.mailMessages=local.mailMessages.filter(m=>m.id!==id);saveLocal();}selectedMailId=null;await renderPage();break;}
         case'alarm-toggle':await toggleAlarm(id,target.checked);break;
         case'alarm-delete':await deleteAlarm(id);break;
-        case'enable-alarm-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const alarmPermission=await Notification.requestPermission();playAlarmTone();toast(alarmPermission==='granted'?'Alarm alerts and sound are enabled while this site stays open.':'Notification permission was not granted.',alarmPermission==='granted'?'success':'error');break;
+        case'enable-alarm-notifications':{playAlarmTone();const alarmPermission=await requestInspiroNotifications();toast(alarmPermission==='granted'?'Alarm sound and browser notifications are enabled. Keep this tab open for alarms.':alarmPermission==='unsupported'?'In-app alerts are enabled; this browser has no system notifications.':'In-app alerts are enabled. Browser permission can be changed in site settings.',alarmPermission==='granted'?'success':'error');break;}
         case'google-signin':await handleGoogleSignIn();break;
-        case'enable-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const notificationPermission=await Notification.requestPermission();toast(notificationPermission==='granted'?'Study reminders can now notify you while this site is open.':'Notification permission was not granted.',notificationPermission==='granted'?'success':'error');break;
+        case'enable-notifications':enableBrowserNotifications();break;
+        case'open-notification-center':await openNotificationCenter();break;
+        case'open-inspiro-notification':await openInspiroNotification(id);break;
+        case'mark-all-notifications-read':await markAllNotificationsRead();await openNotificationCenter();break;
+        case'clear-notification-history':await clearNotificationHistory();break;
         case'reminder-done':await updateReminder(id,{completed:true});toast('Reminder completed.');break;
         case'reminder-delete':if(confirm('Delete this reminder?')){if(isLive()){const {error}=await supa.from('student_reminders').delete().eq('id',id).eq('owner_id',userId());if(error)throw error;}else{local.reminders=local.reminders.filter(x=>x.id!==id);saveLocal();}await renderPage();}break;
         case'create-parent-invite':await createParentInvite();break;
@@ -2464,7 +2527,7 @@
         case'create-chat':openCreateChatModal();break;
         case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null,pendingMessageAttachments);break;}
         case'message-attach-file':await openMessageFilePicker();break;
-        case'confirm-message-attachments':pendingMessageAttachments=$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
+        case'confirm-message-attachments':pendingMessageAttachments=$$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
         case'open-message-attachment':await openMessageAttachment(target.dataset.fileId);break;
         case'settings-tab':settingsTab=target.dataset.tab;await renderPage();break;
         case'pick-profile-photo':$('#profile-photo-input')?.click();break;
@@ -2655,7 +2718,7 @@
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
     if(event.target.id==='ai-file-input'){try{await handleAiFileSelection(event.target);}catch(error){toast(error.message||'Could not add study files.','error');}}
-    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
     if(event.target.matches('[data-file-select]')){
       const id=event.target.dataset.fileSelect;if(event.target.checked)fileSelected.add(id);else fileSelected.delete(id);
       const controls=$('.files-bulk-controls');if(controls){controls.innerHTML='<button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'');}
@@ -2665,8 +2728,8 @@
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
     if(event.target.id==='file-search'||event.target.id==='student-directory-search'||event.target.matches('[data-file-select]'))handleChanges(event);
-    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
-    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){

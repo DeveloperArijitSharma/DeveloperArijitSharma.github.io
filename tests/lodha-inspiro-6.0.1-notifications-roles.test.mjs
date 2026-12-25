@@ -5,14 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=name=>readFile(path.join(root,name),'utf8');
-test('6.0.1 role navigation hides admin controls from students',async()=>{
+test('8.0.0 role navigation hides admin controls from students',async()=>{
  const app=await read('app.js'),css=await read('styles.css');
  assert.match(app,/if\(item\.dataset\.page==='admin'\)\{item\.hidden=!admin/);
  assert.match(app,/await playInspiroIntro\(\)/);
  assert.match(app,/void playInspiroIntro\(\)/);
  assert.match(css,/body:not\(\.admin-mode\) \.nav-item\[data-page="admin"\]\{display:none!important\}/);
 });
-test('6.0.1 has a minimum eight-second Lodha intro and notification history',async()=>{
+test('8.0.0 has a minimum eight-second Lodha intro and notification history',async()=>{
  const app=await read('app.js'),html=await read('index.html'),css=await read('styles.css'),logo=await read('assets/brand/lodha-inspiro-mark.svg');
  assert.match(app,/now-started\)\/8200/);
  assert.match(app,/window\.InspiroNotify=notifyInspiro/);
@@ -22,7 +22,7 @@ test('6.0.1 has a minimum eight-second Lodha intro and notification history',asy
  assert.match(css,/\.inspiro-splash-progress-track/);
  assert.match(logo,/<svg/);
 });
-test('6.0.1 uses distinct alarm, calendar, mail and folder icons',async()=>{
+test('8.0.0 uses distinct alarm, calendar, mail and folder icons',async()=>{
  const app=await read('app.js');
  for(const icon of ['calendar-days','calendar-clock','alarm-clock','mail','folder-open'])assert.ok(app.includes("'"+icon+"':"),'missing icon '+icon);
  assert.match(app,/alarm-clock/);
@@ -41,6 +41,6 @@ test('the saved Calendar migration uses the private school-role helper',async()=
 });
 test('release version and app shell assets are bumped consistently',async()=>{
  const meta=JSON.parse(await read('version.json')),html=await read('index.html'),sw=await read('sw.js'),app=await read('app.js');
- assert.equal(meta.version,'6.0.1');assert.match(app,/APP_VERSION = '6\.0\.1'/);assert.match(html,/v6\.0\.1/);
- assert.match(sw,/lodha-inspiro-shell-v601-workspace1/);assert.match(sw,/lodha-inspiro-mark\.svg/);
+ assert.equal(meta.version,'8.0.0');assert.match(app,/APP_VERSION = '8\.0\.0'/);assert.match(html,/v8\.0\.0/);
+ assert.match(sw,/lodha-inspiro-shell-v800-workspace1/);assert.match(sw,/lodha-inspiro-mark\.svg/);
 });

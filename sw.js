@@ -3,6 +3,7 @@ const APP_SHELL=[
   './',
   './index.html',
   './styles.css?v=8.0.0',
+  './assets/brand/lodha-inspiro-mark.svg',
   './tasks.css?v=8.0.0',
   './tasks.js?v=8.0.0',
   './calendar.css?v=8.0.0',
@@ -56,5 +57,14 @@ self.addEventListener('fetch',event=>{
       }
       return new Response('',{status:504,statusText:'Offline resource unavailable'});
     }
+  })());
+});
+
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of windows){if('focus'in client){await client.focus();return;}}
+    if(self.clients.openWindow)await self.clients.openWindow('./');
   })());
 });

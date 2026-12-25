@@ -110,6 +110,7 @@ create table if not exists public.inspiro_notifications (
   entity_id text,
   metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata) = 'object'),
   read_at timestamptz,
+  archived_at timestamptz,
   created_at timestamptz not null default now()
 );
 create index if not exists inspiro_notifications_recipient_created_idx
@@ -143,7 +144,8 @@ begin
      or new.target_page is distinct from old.target_page
      or new.entity_id is distinct from old.entity_id
      or new.metadata is distinct from old.metadata
-     or new.created_at is distinct from old.created_at then
+     or new.created_at is distinct from old.created_at
+     or (new.archived_at is distinct from old.archived_at and (old.archived_at is not null or new.archived_at is null)) then
     raise exception 'Notification content is read-only.';
   end if;
   if old.read_at is not null and new.read_at is null then

@@ -45,40 +45,7 @@
  .conversation-view-head .message-search-input{order:3;flex-basis:100%}
 }
 
-/* Lodha Inspiro 8.0.0 inspection foundation */
-.role-hidden{display:none!important}
-.inspiro-startup{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#1d382c 0%,#151b17 42%,#101210 100%);color:#effaf3;transition:opacity .42s ease,visibility .42s ease}
-.inspiro-startup.startup-exit{opacity:0;visibility:hidden;pointer-events:none}
-.startup-brand-mark{position:relative;z-index:1;width:88px;height:88px;border-radius:25px;overflow:hidden;box-shadow:0 0 0 1px #3ecf8e45,0 0 54px #3ecf8e30;animation:startupFloat 2.4s ease-in-out infinite}
-.startup-brand-mark img{width:100%;height:100%;display:block}
-.startup-brand-name{position:relative;z-index:1;margin-top:22px;font:750 25px/1.2 Manrope,Inter,sans-serif;letter-spacing:-.7px}
-.startup-brand-name span{color:#3ecf8e}
-.startup-caption{position:relative;z-index:1;margin:9px 0 26px;color:#a9c2b2;font:650 9px SourceCodePro,monospace;letter-spacing:.18em}
-.startup-progress{position:relative;z-index:1;width:min(240px,58vw);height:3px;border-radius:99px;background:#ffffff18;overflow:hidden}
-.startup-progress span{display:block;width:100%;height:100%;transform:scaleX(0);transform-origin:left;background:#3ecf8e;animation:startupProgress 8s linear forwards}
-.startup-status{position:relative;z-index:1;margin:12px 0 0;color:#8fa799;font-size:10px;letter-spacing:.04em}
-.startup-orbit{position:absolute;width:min(76vw,540px);aspect-ratio:1;border:1px solid #3ecf8e14;border-radius:50%;animation:startupOrbit 24s linear infinite}
-.startup-orbit:after{content:"";position:absolute;top:13%;left:16%;width:7px;height:7px;border-radius:50%;background:#3ecf8e;box-shadow:0 0 20px #3ecf8e}
-.startup-orbit-two{width:min(92vw,680px);border-style:dashed;animation-direction:reverse;animation-duration:42s}
-@keyframes startupFloat{0%,100%{transform:translateY(0);box-shadow:0 0 0 1px #3ecf8e45,0 0 54px #3ecf8e30}50%{transform:translateY(-7px);box-shadow:0 0 0 1px #3ecf8e70,0 0 76px #3ecf8e48}}
-@keyframes startupOrbit{to{transform:rotate(360deg)}}
-@keyframes startupProgress{to{transform:scaleX(1)}}
-.notification-trigger{position:relative;display:inline-grid!important}
-.notification-count{position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;padding:0 4px;display:grid;place-items:center;border:1px solid var(--panel);border-radius:99px;background:var(--brand);color:#10251b;font:750 8px Inter,sans-serif}
-.notification-count[hidden]{display:none}
-.notification-list{display:grid;gap:5px;max-height:min(62vh,520px);overflow:auto}
-.notification-row{position:relative;display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--text);text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
-.notification-row:hover{background:var(--panel-hover);border-color:var(--line)}
-.notification-row.unread{background:color-mix(in srgb,var(--brand) 7%,transparent)}
-.notification-row-mark{width:9px;height:9px;flex:none;margin-top:5px;border:2px solid var(--brand);border-radius:50%}
-.notification-row-copy{display:grid;gap:4px;min-width:0}
-.notification-row-copy strong{font-size:11px;font-weight:700}
-.notification-row-copy>span{font-size:10px;line-height:1.55;color:var(--text-2);overflow-wrap:anywhere}
-.notification-row-copy small{font-size:9px;color:var(--muted)}
-.notification-unread-dot{width:6px;height:6px;flex:none;margin:5px 2px 0 auto;border-radius:50%;background:var(--brand)}
-.notification-empty{display:grid;gap:6px;padding:28px 14px;text-align:center;color:var(--muted);font-size:11px}
-.notification-empty strong{color:var(--text);font-size:13px}
-.notification-warning{margin:0 0 8px;padding:10px;border:1px solid var(--line-2);border-radius:8px;color:var(--muted);font-size:10px;line-height:1.55}
+/* Lodha Inspiro 8.0.0 inspection clock and cloud notification polish */
 .inspiro-clock-panel{display:grid;grid-template-columns:190px minmax(0,1fr);align-items:center;gap:24px;padding:24px;margin-bottom:14px;background:radial-gradient(circle at 14% 50%,color-mix(in srgb,var(--brand) 9%,var(--panel)),var(--panel) 60%)}
 .clock-face{position:relative;width:174px;aspect-ratio:1;margin:auto;border:1px solid color-mix(in srgb,var(--brand) 36%,var(--line));border-radius:50%;background:radial-gradient(circle at 50% 50%,var(--panel-raised),var(--bg-2));box-shadow:inset 0 0 0 7px color-mix(in srgb,var(--brand) 4%,transparent),0 12px 32px #0002}
 .clock-face:before{content:"";position:absolute;inset:13px;border:1px solid var(--line);border-radius:50%}
@@ -98,5 +65,7 @@
 .clock-readout>span{display:block;color:var(--text-2);font-size:11px}
 .clock-readout p{max-width:490px;margin:14px 0 0;color:var(--muted);font-size:10px;line-height:1.6}
 .classwork-feedback{margin-top:10px;padding:10px 11px}
-@media(max-width:600px){.inspiro-clock-panel{grid-template-columns:1fr;gap:15px;padding:18px}.clock-face{width:154px}.clock-hour{height:38px}.clock-minute{height:52px}.clock-second{height:59px}.clock-readout{text-align:center}.clock-readout p{margin:10px auto 0}.startup-brand-mark{width:76px;height:76px}.startup-brand-name{font-size:23px}}
-@media(prefers-reduced-motion:reduce){.startup-brand-mark,.startup-orbit,.startup-progress span{animation:none}.startup-progress span{transform:scaleX(1)}}
+.in-notification-row[data-action="open-inspiro-notification"]{display:flex;width:100%;border:1px solid transparent;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.in-notification-row[data-action="open-inspiro-notification"]:hover{background:var(--panel-hover);border-color:var(--line)}
+.in-notification-row:not(.is-read){background:color-mix(in srgb,var(--brand) 7%,transparent)}
+@media(max-width:600px){.inspiro-clock-panel{grid-template-columns:1fr;gap:15px;padding:18px}.clock-face{width:154px}.clock-hour{height:38px}.clock-minute{height:52px}.clock-second{height:59px}.clock-readout{text-align:center}.clock-readout p{margin:10px auto 0}}
