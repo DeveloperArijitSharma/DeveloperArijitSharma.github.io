@@ -1131,3 +1131,8 @@ body:not(.admin-mode) .nav-item[data-page="admin"]{display:none!important}
 @media(prefers-reduced-motion:reduce){.nav-item,.page-content>.page-wrap,.button,.icon-button{animation:none!important;transition:none!important}.inspiro-splash-noise{display:none}}
 body.performance-lite .page-content>.page-wrap{animation:none}
 body.performance-lite .nav-item[data-page="alarms"].active .nav-icon svg{animation:none}
+
+/* Keep the settings gear optically centred in the navigation rail. */
+.nav-item[data-page="settings"]{display:flex;align-items:center;justify-content:flex-start}
+.nav-item[data-page="settings"] .nav-icon{display:grid;place-items:center;align-self:center;line-height:1;transform:translateY(-1px)}
+.nav-item[data-page="settings"] .nav-icon svg{display:block;transform:none;vertical-align:middle}
