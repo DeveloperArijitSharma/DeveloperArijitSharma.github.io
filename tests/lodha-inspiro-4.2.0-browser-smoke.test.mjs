@@ -103,7 +103,7 @@ test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
     await page.locator('[data-action="clear-notification-history"]').click();
     await page.locator('#notification-center-open').click();
     await page.locator('.in-notification-empty strong').getByText('You are all caught up', { exact: true }).waitFor();
-    await page.locator('[data-action="close-modal"]').click();
+    await page.getByRole('button', { name: 'Done' }).click();
 
     // Verify the alarm workspace renders a moving analogue clock and local digital time.
     await page.locator('.nav-item[data-page="alarms"]').click();
