@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
-test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
+test('Lodha Inspiro 8.0.0 demo workspace browser smoke test', async () => {
   const port = 4173;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
@@ -92,7 +92,7 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     const initialHeading = await page.locator('#page-content h1').textContent().catch(() => '');
     assert.equal(initialHeading, 'Overview', 'initial demo page should render: ' + JSON.stringify(initialPageState) + ' | browser errors: ' + JSON.stringify(pageErrors));
 
-    assert.equal(await page.locator('#environment-tag').innerText(), 'v6.0.1');
+    assert.equal(await page.locator('#environment-tag').innerText(), 'v8.0.0');
 
     const pages = [
       ['overview', 'Overview'],
@@ -200,9 +200,9 @@ test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
     await page.locator('.nav-item[data-page="tasks"]').click();
     await page.locator('[data-view="all"]').click();
     await page.locator('[data-new-task]').first().click();
-    await page.locator('[data-task-form] [name="title"]').fill('6.0.1 Tasks browser check');
+    await page.locator('[data-task-form] [name="title"]').fill('8.0.0 Tasks browser check');
     await page.locator('[data-task-form] button[type="submit"]').click();
-    await page.getByText('6.0.1 Tasks browser check', { exact: true }).waitFor();
+    await page.getByText('8.0.0 Tasks browser check', { exact: true }).waitFor();
 
     // Create a folder in the local File Manager.
     await page.locator('.nav-item[data-page="files"]').click();
