@@ -549,6 +549,7 @@
   }
 
   async function boot(){
+    void playInspiroIntro();
     applyTheme();applyPerformanceMode();setAuthMode(false);initLiquidCursor();updateNotificationBadge();
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
     connection?.addEventListener?.('change',applyPerformanceMode);
