@@ -145,7 +145,18 @@ async function undo(s){if(!s.undo)return;const u=s.undo;if(u.kind==='restore'){c
 async function deleteList(s,id){if(!confirm('Delete this list? Its tasks will move to All.'))return;for(const t of s.tasks.filter(x=>x.list_id===id)){t.list_id=null;await write(s,'inspiro_tasks',t)}await remove(s,'inspiro_task_lists',id);s.tasks=s.tasks.map(x=>x.list_id===id?{...x,list_id:null}:x);s.lists=s.lists.filter(x=>x.id!==id);s.view='all';s.listEditor=null;persist(s);draw(s)}
 async function openFile(s,id){const f=s.files.find(x=>x.id===id);if(!f)throw Error('File not found.');const r=await s.ctx.client.storage.from('file-manager').createSignedUrl(f.storage_path,120);if(r.error)throw r.error;window.open(r.data.signedUrl,'_blank','noopener,noreferrer')}
 async function drop(s,e){if(!s.drag)return;const target=e.target.closest('[data-drop]');if(!target||target.dataset.drop===s.drag)return;e.preventDefault();const arr=filtered(s),a=arr.findIndex(x=>x.id===s.drag),b=arr.findIndex(x=>x.id===target.dataset.drop);if(a<0||b<0)return;const item=arr.splice(a,1)[0];arr.splice(b,0,item);for(let i=0;i<arr.length;i++){arr[i].sort_order=i;await write(s,'inspiro_tasks',arr[i])}s.drag=null;persist(s);draw(s)}
-async function checkDue(s){for(const t of s.tasks){if(t.completed||!t.due_at||t.due_notification_sent_at||new Date(t.due_at)>new Date())continue;if(window.InspiroNotify)window.InspiroNotify('Task reminder',t.title,'in-tasks-'+t.id);else if('Notification'in window&&Notification.permission==='granted')new Notification('Inspiro Tasks',{body:t.title,tag:'in-tasks-'+t.id});t.due_notification_sent_at=new Date().toISOString();if(cloud(s))await write(s,'inspiro_tasks',t)}persist(s)}
+async function checkDue(s){
+ for(const task of s.tasks){
+  if(task.completed||!task.due_at||task.due_notification_sent_at||new Date(task.due_at)>new Date())continue;
+  try{
+   if(window.InspiroNotify)await window.InspiroNotify('Task reminder',task.title,'task-'+task.id);
+   else if('Notification'in window&&Notification.permission==='granted')new Notification('Inspiro Tasks',{body:task.title,tag:'in-tasks-'+task.id});
+   task.due_notification_sent_at=new Date().toISOString();
+   if(cloud(s))await write(s,'inspiro_tasks',task);
+  }catch(error){console.debug('Task notification:',error.message);}
+ }
+ persist(s);
+}
 function mount(root,ctx){const s={root,ctx:ctx||{},lists:[],tasks:[],files:[],attachments:[],assignments:[],submitted:new Set(),pending:[],view:'today',query:'',sort:'due',tag:'',expanded:new Set(),editor:null,listEditor:null,subParent:null,undo:null,info:'',error:'',loading:true,cloudBroken:false};activeRoot=root;activeState=s;root.__inspiroTasksState=s;bind(root);loadCache(s);load(s);if(!reminderTimer)reminderTimer=setInterval(()=>{if(activeState)checkDue(activeState).catch(()=>{})},60000)}
 window.InspiroTasks={mount};
 })();
