@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = window.INSPIRO_CONFIG || {};
-  const APP_VERSION = '8.0.0';
+  const APP_VERSION = '8.0.1';
   const STORE_KEY = 'lodha_inspiro_web_v1';
   const PREF_KEY = 'lodha_inspiro_preferences_v1';
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -26,6 +26,7 @@
     'book-open':'<path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-3a4 4 0 0 0-4 2 4 4 0 0 0-4-2H5a2 2 0 0 1-2-2Z"/>',
     'graduation-cap':'<path d="m2 10 10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c3.5 3 8.5 3 12 0v-5"/><path d="M22 10v6"/>',
     'folder':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M3 9h18"/>',
+    'folder-open':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2H8a2 2 0 0 0-1.8 1.1L4 19a2 2 0 0 1-2-1.8V7Z"/><path d="m7 12-2.2 5.7A1.7 1.7 0 0 0 6.4 20h11.2a2 2 0 0 0 1.8-1.2L22 12H7Z"/>',
     'messages-square':'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',
     'megaphone':'<path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.4 13 21h-4l-2-6.7"/><path d="M5 10.4V5"/>',
     'settings':'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2A1.7 1.7 0 0 0 7.8 17l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1A1.7 1.7 0 0 0 4.2 12.7H4a1.7 1.7 0 0 1 0-3.4h.2A1.7 1.7 0 0 0 5.4 6.4l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1A1.7 1.7 0 0 0 10.7 2.8v-.2a1.7 1.7 0 0 1 3.4 0v.2A1.7 1.7 0 0 0 17 4.1l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.2Z"/>',
@@ -47,6 +48,10 @@
     'send':'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
     'paperclip':'<path d="m21.4 11.1-8.5 8.5a5.7 5.7 0 0 1-8-8l9.2-9.2a3.8 3.8 0 0 1 5.4 5.4l-9.2 9.2a1.9 1.9 0 0 1-2.7-2.7l8.5-8.5"/>',
     'calendar':'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    'calendar-days':'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
+    'calendar-clock':'<rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 2v4m6-4v4M3 10h14"/><circle cx="18" cy="17" r="4"/><path d="M18 15v2l1.2 1"/>',
+    'alarm-clock':'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6m17-3 3 3M7 21l-2 2m12-2 2 2"/>',
+    'mail':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
     'clock':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     'database':'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     'activity':'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
@@ -141,6 +146,9 @@
   let pageCache = {};
   let busy = false;
   let shellOpening = false;
+  let startupBootCompleted = false;
+  let startupTransitionPromise = null;
+  let alarmAudioContext = null;
   let shellReady = false;
   let activeShellUserId = null;
   let authBootstrapComplete = false;
@@ -182,12 +190,24 @@
     $('#connection-dot').style.background='var(--brand)';
     $('#connection-action').textContent='Profile';
   }
+  async function replayStartupTransition(){
+    if(!startupBootCompleted)return;
+    if(startupTransitionPromise)return startupTransitionPromise;
+    const startup=$('#inspiro-startup');if(!startup)return;
+    startup.classList.remove('startup-exit');
+    const progress=$('.startup-progress span',startup),status=$('.startup-status',startup);
+    if(progress){progress.style.animation='none';progress.style.transform='scaleX(0)';void progress.offsetWidth;progress.style.animation='';}
+    if(status)status.textContent='Preparing your workspace';
+    startupTransitionPromise=(async()=>{await sleep(8200);if(status)status.textContent='Your workspace is ready';startup.classList.add('startup-exit');await sleep(450);})();
+    try{await startupTransitionPromise;}finally{startupTransitionPromise=null;startup.classList.add('startup-exit');}
+  }
   async function showShell(){
     const requestedUserId=session?.user?.id||null;
     if(shellOpening)return;
     if(shellReady&&activeShellUserId===requestedUserId&&!$('#app-shell').classList.contains('hidden'))return;
     shellOpening=true;
     try{
+      if(startupBootCompleted)await replayStartupTransition();
       $('#auth-screen').classList.add('hidden');$('#app-shell').classList.remove('hidden');schoolRole='student';
       if(isLive()){try{await getSchoolRole();}catch(error){console.warn('School role lookup:',error);schoolRole='student';}}
       if(!hasSchoolWorkspaceAccess()&&currentPage==='admin')currentPage='overview';
@@ -196,11 +216,14 @@
     }finally{shellOpening=false;}
   }
   function showAuth(){
-    stopNotificationSystem();
-    shellReady=false;activeShellUserId=null;
-    schoolRole='student';document.body.classList.remove('admin-mode');
-    $('#app-shell').classList.add('hidden');
-    $('#auth-screen').classList.remove('hidden');
+    const displayAuth=()=>{
+      stopNotificationSystem();shellReady=false;activeShellUserId=null;
+      schoolRole='student';document.body.classList.remove('admin-mode');
+      $('#app-shell').classList.add('hidden');$('#auth-screen').classList.remove('hidden');
+      updateWorkspaceNavigation();
+    };
+    if(startupBootCompleted){void replayStartupTransition().then(displayAuth);return;}
+    displayAuth();
   }
   function toast(message,type='success'){
     const node=document.createElement('div');node.className='toast'+(type==='error'?' error':'');node.innerHTML='<span class="toast-mark"></span><span>'+esc(message)+'</span>';$('#toast-region').append(node);setTimeout(()=>node.remove(),3700);
@@ -228,6 +251,38 @@
     }
     updateNotificationBadge();return notificationRows;
   }
+  async function createPersonalNotification(title,body='',targetPage='overview',entityId=null,metadata={}){
+    if(!session)return false;
+    const safePages=['overview','classwork','tasks','files','calendar','messages','announcements','mail'];
+    const destination=safePages.includes(targetPage)?targetPage:'overview';
+    const safeMetadata=metadata&&typeof metadata==='object'&&!Array.isArray(metadata)?metadata:{};
+    let row;
+    if(isLive()&&supa){
+      const {data,error}=await supa.rpc('inspiro_create_personal_notification',{
+        p_title:String(title||'Lodha Inspiro'),p_body:String(body||''),p_target_page:destination,
+        p_entity_id:entityId===null?null:String(entityId),p_metadata:safeMetadata
+      });
+      if(error)throw error;
+      const id=Array.isArray(data)?data[0]:data;
+      row={id,recipient_id:userId(),actor_id:userId(),notification_type:'general',title:String(title||'Lodha Inspiro'),body:String(body||''),target_page:destination,entity_id:entityId===null?null:String(entityId),metadata:safeMetadata,read_at:null,created_at:nowIso()};
+      notificationRows=[row,...notificationRows.filter(item=>item.id!==id)].slice(0,40);
+      updateNotificationBadge();void refreshNotificationRows();
+    }else{
+      local.notifications=Array.isArray(local.notifications)?local.notifications:[];
+      row={id:uid(),recipient_id:userId(),actor_id:userId(),notification_type:'general',title:String(title||'Lodha Inspiro'),body:String(body||''),target_page:destination,entity_id:entityId===null?null:String(entityId),metadata:safeMetadata,read_at:null,created_at:nowIso()};
+      local.notifications=[row,...local.notifications].slice(0,40);notificationRows=local.notifications;saveLocal();updateNotificationBadge();
+    }
+    if('Notification'in window&&Notification.permission==='granted'){
+      const options={body:row.body,tag:String(safeMetadata.tag||row.id||entityId||'inspiro'),icon:'assets/pwa/icon-192.png',badge:'assets/pwa/icon-192.png'};
+      try{
+        if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.getRegistration();if(registration?.showNotification)await registration.showNotification(row.title,options);else new Notification(row.title,options);}
+        else new Notification(row.title,options);
+      }catch(error){console.debug('Native notification unavailable:',error.message);}
+    }
+    return row;
+  }
+  async function requestNotificationPermission(){if(!('Notification'in window))return 'unsupported';if(Notification.permission==='default')return await Notification.requestPermission();return Notification.permission;}
+  window.InspiroNotify=async(title,body='',tag='')=>createPersonalNotification(title,body,'tasks',tag||null,{tag:tag||''});
   function stopNotificationSystem(){
     if(notificationTimer){clearInterval(notificationTimer);notificationTimer=null;}
     if(notificationChannel&&supa){try{supa.removeChannel(notificationChannel);}catch{}}
@@ -612,7 +667,8 @@
     else showAuth();
     authBootstrapComplete=true;
     const startup=$('#inspiro-startup');
-    if(startup){await sleep(Math.max(0,8000-(performance.now()-startupStartedAt)));startup.classList.add('startup-exit');window.setTimeout(()=>startup.remove(),450);}
+    if(startup){await sleep(Math.max(0,8200-(performance.now()-startupStartedAt)));startup.classList.add('startup-exit');await sleep(450);}
+    startupBootCompleted=true;
   }
   async function handleAuthSubmit(event){
     event.preventDefault();
@@ -636,7 +692,9 @@
     session=null;isDemo=false;localStorage.removeItem('lodha_inspiro_demo');selectedNotebook=null;selectedChat=null;showAuth();toast('Signed out.');
   }
   function navigate(page){
-    if(!page)return;if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
+    if(!page)return;
+    if(page==='admin'&&!hasSchoolWorkspaceAccess()){toast('School administration is only available to authorised school staff.','error');return;}
+    if(callRoom&&page!=='calls')stopCall(true).catch(error=>toast(error.message,'error'));currentPage=page;selectedNotebook=null;closeMobileSidebar();
     $$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.page===page));
     const nestedLabels={ai:'Inspiro AI',tests:'AI mock tests',calls:'Messages · Calls'};
     const label=$(`.nav-item[data-page="${page}"] .nav-label`)?.textContent||nestedLabels[page]||'Overview';$('#breadcrumb-current').textContent=label;
@@ -785,11 +843,22 @@
       '<div class="grid grid-2 feature-columns"><section class="panel"><div class="panel-header"><div><div class="panel-title">Upcoming</div><div class="panel-subtitle">'+pending.length+' remaining</div></div></div><div class="feature-list">'+(pending.map(r=>'<article class="feature-list-row"><span class="feature-list-icon">'+icon('calendar')+'</span><div class="feature-list-copy"><strong>'+esc(r.title)+'</strong><small>'+esc(r.note||'')+'</small><time>'+esc(fmtTime(r.due_at))+'</time></div><button class="icon-action" title="Mark completed" aria-label="Mark completed" data-action="reminder-done" data-id="'+esc(r.id)+'">'+icon('check')+'</button><button class="icon-action danger-action" title="Delete reminder" aria-label="Delete reminder" data-action="reminder-delete" data-id="'+esc(r.id)+'">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><h3>No upcoming reminders</h3><p>Add a task above to keep your study schedule organised.</p></div>')+'</div></section><section class="panel"><div class="panel-header"><div><div class="panel-title">Completed</div><div class="panel-subtitle">'+done.length+' finished</div></div></div><div class="feature-list">'+(done.map(r=>'<article class="feature-list-row is-complete"><span class="feature-list-icon">'+icon('check-circle')+'</span><div class="feature-list-copy"><strong>'+esc(r.title)+'</strong><small>'+esc(fmtTime(r.due_at))+'</small></div><button class="icon-action danger-action" title="Delete reminder" aria-label="Delete reminder" data-action="reminder-delete" data-id="'+esc(r.id)+'">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><p>Completed reminders will appear here.</p></div>')+'</div></section></div></div>';
   }
   async function checkDueReminders(){
-    if(!session||!('Notification' in window)||Notification.permission!=='granted')return;
-    try{const rows=await fetchReminders(),now=Date.now();for(const item of rows){if(item.completed||item.notification_sent||!item.due_at||new Date(item.due_at).getTime()>now)continue;new Notification('Study reminder',{body:item.title,tag:'study-'+item.id});if(isLive())await supa.from('student_reminders').update({notification_sent:true}).eq('id',item.id);else{const localItem=local.reminders.find(x=>x.id===item.id);if(localItem)localItem.notification_sent=true;saveLocal();}}}
-    catch(error){console.debug('Reminder check:',error.message);}
+    if(!session)return;
+    try{
+      const rows=await fetchReminders(),now=Date.now();
+      for(const item of rows){
+        if(item.completed||item.notification_sent||!item.due_at||new Date(item.due_at).getTime()>now)continue;
+        await createPersonalNotification('Study reminder',item.title,'classwork','reminder:'+item.id,{tag:'study-'+item.id});
+        if(isLive()){const {error}=await supa.from('student_reminders').update({notification_sent:true}).eq('id',item.id).eq('owner_id',userId());if(error)throw error;}
+        else{const localItem=local.reminders.find(x=>x.id===item.id);if(localItem)localItem.notification_sent=true;saveLocal();}
+      }
+    }catch(error){console.debug('Reminder check:',error.message);}
   }
-  function startReminderMonitor(){if(window.__inspiroReminderTimer)return;window.__inspiroReminderTimer=window.setInterval(()=>{if(!document.hidden)checkDueReminders();},60000);}
+  function startReminderMonitor(){
+    if(window.__inspiroReminderTimer)return;void checkDueReminders();
+    window.__inspiroReminderTimer=window.setInterval(()=>{if(!document.hidden)void checkDueReminders();},30000);
+    if(!window.__inspiroReminderVisibilityBound){window.__inspiroReminderVisibilityBound=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkDueReminders();});}
+  }
   async function loadMockTests(){
     if(!isLive())return local.mockTests||[];
     const {data,error}=await supa.from('ai_mock_tests').select('*').eq('owner_id',userId()).order('created_at',{ascending:false});if(error)throw error;return data||[];
@@ -883,8 +952,8 @@
     const caption=$('.app-brand-text span');if(caption)caption.textContent=admin?'SCHOOL ADMINISTRATION':schoolRole==='student'?'STUDENT WORKSPACE':'SCHOOL STAFF WORKSPACE';
     const workspace=$('.workspace-meta strong');if(workspace)workspace.textContent=admin?'School Control Center':'Inspiro Workspace';
     const labels={overview:admin?'Admin dashboard':'Overview',admin:admin?'School management':canSeeSchoolTools?'School tools':'School admin',announcements:'Announcements',settings:admin?'Admin settings':'Settings'};
-    $('.nav-item').forEach(item=>{const label=$('.nav-label',item);if(label&&labels[item.dataset.page])label.textContent=labels[item.dataset.page];});
-    const adminNav=$('.nav-item[data-page="admin"]');if(adminNav){adminNav.classList.toggle('role-hidden',!canSeeSchoolTools);adminNav.setAttribute('aria-hidden',String(!canSeeSchoolTools));}
+    $$('.nav-item').forEach(item=>{const label=$('.nav-label',item);if(label&&labels[item.dataset.page])label.textContent=labels[item.dataset.page];});
+    const adminNav=$('.nav-item[data-page="admin"]');if(adminNav){adminNav.classList.toggle('role-hidden',!canSeeSchoolTools);adminNav.hidden=!canSeeSchoolTools;adminNav.tabIndex=canSeeSchoolTools?0:-1;adminNav.setAttribute('aria-hidden',String(!canSeeSchoolTools));}
     const mode=$('#workspace-mode-label');if(mode)mode.textContent=admin?'School administrator':schoolRole!=='student'?'School staff':'Student workspace';
   }
   async function renderAdminDashboard(root){
@@ -1267,30 +1336,30 @@
   function playAlarmTone(){
     try{
       const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
-      const context=new AudioContextClass();const oscillator=context.createOscillator(),gain=context.createGain();
-      oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(.16,context.currentTime+.03);gain.gain.exponentialRampToValueAtTime(.0001,context.currentTime+.45);
-      oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+.48);oscillator.onended=()=>context.close();
+      alarmAudioContext=alarmAudioContext||new AudioContextClass();const context=alarmAudioContext;if(context.state==='suspended')void context.resume();
+      const sequence=[660,880,660,990,880,660],start=context.currentTime+.02;
+      sequence.forEach((frequency,index)=>{const oscillator=context.createOscillator(),gain=context.createGain(),at=start+index*.26;oscillator.type='sine';oscillator.frequency.value=frequency;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.14,at+.025);gain.gain.setValueAtTime(.14,at+.15);gain.gain.exponentialRampToValueAtTime(.0001,at+.21);oscillator.connect(gain);gain.connect(context.destination);oscillator.start(at);oscillator.stop(at+.22);});
     }catch(error){console.debug('Alarm sound unavailable:',error.message);}
   }
   async function checkDueAlarms(){
     if(!session)return;
-    const now=new Date(),time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-    const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    const now=new Date(),time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
     try{
       const rows=await loadAlarms();
       for(const alarm of rows){
         if(!alarm.enabled||alarm.time_local!==time||!(alarm.days||[]).includes(now.getDay())||alarm.last_triggered_on===today)continue;
-        if('Notification' in window&&Notification.permission==='granted')new Notification('Lodha Inspiro alarm',{body:alarm.label,tag:'alarm-'+alarm.id});
+        await createPersonalNotification('Lodha Inspiro alarm',alarm.label,'overview','alarm:'+alarm.id,{tag:'alarm-'+alarm.id});
         playAlarmTone();
-        if(isLive())await supa.from('student_alarms').update({last_triggered_on:today}).eq('id',alarm.id).eq('owner_id',userId());
+        if(isLive()){const {error}=await supa.from('student_alarms').update({last_triggered_on:today}).eq('id',alarm.id).eq('owner_id',userId());if(error)throw error;}
         else{const item=local.alarms.find(a=>a.id===alarm.id);if(item)item.last_triggered_on=today;saveLocal();}
         toast('Alarm: '+alarm.label);
       }
     }catch(error){console.debug('Alarm monitor:',error.message);}
   }
   function startAlarmMonitor(){
-    if(window.__inspiroAlarmTimer)return;
-    window.__inspiroAlarmTimer=window.setInterval(()=>{if(!document.hidden)checkDueAlarms();},60000);
+    if(window.__inspiroAlarmTimer)return;void checkDueAlarms();
+    window.__inspiroAlarmTimer=window.setInterval(()=>{if(!document.hidden)void checkDueAlarms();},30000);
+    if(!window.__inspiroAlarmVisibilityBound){window.__inspiroAlarmVisibilityBound=true;document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkDueAlarms();});}
   }
   function updateInspiroClock(){
     const now=new Date(),hours=now.getHours(),minutes=now.getMinutes(),seconds=now.getSeconds();
@@ -1305,7 +1374,7 @@
   async function renderAlarms(root){
     let rows=[],problem='';try{rows=await loadAlarms();}catch(error){problem=error.message;}
     const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    const list=rows.map(alarm=>'<article class="alarm-row"><div class="alarm-time">'+esc(alarm.time_local)+'</div><div class="alarm-copy"><strong>'+esc(alarm.label)+'</strong><small>'+(alarm.days||[]).map(d=>days[Number(d)]||'?').join(' · ')+'</small></div><label class="alarm-switch"><input type="checkbox" data-action="alarm-toggle" data-id="'+esc(alarm.id)+'" '+(alarm.enabled?'checked':'')+'><span></span></label><button class="icon-action danger-action" data-action="alarm-delete" data-id="'+esc(alarm.id)+'" title="Delete alarm">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('alarm-clock')+'</div><h3>No alarms set</h3><p>Create a repeating alarm for your school mornings or revision routine.</p></div>';
+    const list=rows.map(alarm=>'<article class="alarm-row '+(alarm.enabled?'is-enabled':'')+'"><div class="alarm-time"><span class="alarm-clock-mark">'+icon('alarm-clock')+'</span>'+esc(alarm.time_local)+'</div><div class="alarm-copy"><strong>'+esc(alarm.label)+'</strong><small>'+(alarm.days||[]).map(d=>days[Number(d)]||'?').join(' · ')+'</small></div><label class="alarm-switch"><input type="checkbox" data-action="alarm-toggle" data-id="'+esc(alarm.id)+'" '+(alarm.enabled?'checked':'')+'><span></span></label><button class="icon-action danger-action" data-action="alarm-delete" data-id="'+esc(alarm.id)+'" title="Delete alarm">'+icon('trash')+'</button></article>').join('')||'<div class="empty-state"><div class="empty-state-icon">'+icon('alarm-clock')+'</div><h3>No alarms set</h3><p>Create a repeating alarm for your school mornings or revision routine.</p></div>';
     root.innerHTML='<div class="page-wrap">'+pageHeading('Alarms','Set repeating alarms for classes, study sessions and daily routines.','<button class="button button-secondary" data-action="enable-alarm-notifications">'+icon('bell')+' Enable alerts and sound</button>')+
       (problem?'<div class="key-warning">'+esc(problem)+'. Apply the v3.1 feature migration to enable cloud alarms.</div>':'')+
       '<section class="panel inspiro-clock-panel"><div class="clock-face" data-clock-face aria-label="Live analogue clock"><span class="clock-number n12">12</span><span class="clock-number n3">3</span><span class="clock-number n6">6</span><span class="clock-number n9">9</span><i class="clock-hand clock-hour" data-clock-hand="hour"></i><i class="clock-hand clock-minute" data-clock-hand="minute"></i><i class="clock-hand clock-second" data-clock-hand="second"></i><span class="clock-pin"></span></div><div class="clock-readout"><small>YOUR LOCAL TIME</small><strong id="in-clock-digital">--:--:--</strong><span id="in-clock-date"></span><p>Your alarms follow this device’s local time. Keep Inspiro open to receive scheduled browser alerts.</p></div></section>'+
@@ -2373,9 +2442,9 @@
         case'delete-mail-draft':{if(isLive()){const {error}=await supa.from('school_mail_messages').delete().eq('id',id).eq('sender_id',userId()).eq('status','draft');if(error)throw error;}else{local.mailMessages=local.mailMessages.filter(m=>m.id!==id);saveLocal();}selectedMailId=null;await renderPage();break;}
         case'alarm-toggle':await toggleAlarm(id,target.checked);break;
         case'alarm-delete':await deleteAlarm(id);break;
-        case'enable-alarm-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const alarmPermission=await Notification.requestPermission();playAlarmTone();toast(alarmPermission==='granted'?'Alarm alerts and sound are enabled while this site stays open.':'Notification permission was not granted.',alarmPermission==='granted'?'success':'error');break;
+        case'enable-alarm-notifications':{playAlarmTone();const alarmPermission=await requestNotificationPermission();toast(alarmPermission==='granted'?'Alarm sound and browser alerts are enabled. Keep Lodha Inspiro open for alarms.':alarmPermission==='unsupported'?'In-app alarms still work; this browser does not support system notifications.':'In-app alarms are enabled. Browser permission was not granted.',alarmPermission==='granted'?'success':'error');break;}
         case'google-signin':await handleGoogleSignIn();break;
-        case'enable-notifications':if(!('Notification' in window)){toast('This browser does not support notifications.','error');break;}const notificationPermission=await Notification.requestPermission();toast(notificationPermission==='granted'?'Study reminders can now notify you while this site is open.':'Notification permission was not granted.',notificationPermission==='granted'?'success':'error');break;
+        case'enable-notifications':{const notificationPermission=await requestNotificationPermission();toast(notificationPermission==='granted'?'Browser notifications are enabled. In-app notifications are always available.':notificationPermission==='unsupported'?'In-app notifications are available in this browser.':'In-app notifications remain enabled. Browser permission was not granted.',notificationPermission==='granted'?'success':'error');break;}
         case'reminder-done':await updateReminder(id,{completed:true});toast('Reminder completed.');break;
         case'reminder-delete':if(confirm('Delete this reminder?')){if(isLive()){const {error}=await supa.from('student_reminders').delete().eq('id',id).eq('owner_id',userId());if(error)throw error;}else{local.reminders=local.reminders.filter(x=>x.id!==id);saveLocal();}await renderPage();}break;
         case'create-parent-invite':await createParentInvite();break;
@@ -2464,7 +2533,7 @@
         case'create-chat':openCreateChatModal();break;
         case'send-message':{const input=$('#message-input');const text=input?.value||'';await sendChatMessage(id,text,messageReplyTo?.id||null,pendingMessageAttachments);break;}
         case'message-attach-file':await openMessageFilePicker();break;
-        case'confirm-message-attachments':pendingMessageAttachments=$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
+        case'confirm-message-attachments':pendingMessageAttachments=$$('[data-message-file]:checked').map(input=>input.dataset.messageFile);closeModal();await renderPage();toast(pendingMessageAttachments.length+' file(s) attached to the next message.');break;
         case'open-message-attachment':await openMessageAttachment(target.dataset.fileId);break;
         case'settings-tab':settingsTab=target.dataset.tab;await renderPage();break;
         case'pick-profile-photo':$('#profile-photo-input')?.click();break;
@@ -2655,7 +2724,7 @@
     if(event.target.id==='profile-photo-input'){const file=event.target.files?.[0];event.target.value='';await saveProfilePhoto(file);}
     if(event.target.id==='file-upload-input'){const files=[...event.target.files];event.target.value='';await uploadFiles(files);}
     if(event.target.id==='ai-file-input'){try{await handleAiFileSelection(event.target);}catch(error){toast(error.message||'Could not add study files.','error');}}
-    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
+    if(event.target.id==='file-search'){fileSearch=event.target.value;const q=fileSearch.toLowerCase();$$('.file-card').forEach(card=>{const name=$('h4',card)?.textContent.toLowerCase()||$('.files-preview-title',card)?.textContent.toLowerCase()||'';card.style.display=name.includes(q)?'':'none';});}
     if(event.target.matches('[data-file-select]')){
       const id=event.target.dataset.fileSelect;if(event.target.checked)fileSelected.add(id);else fileSelected.delete(id);
       const controls=$('.files-bulk-controls');if(controls){controls.innerHTML='<button type="button" data-action="files-select-all">'+(fileSelected.size?'Clear selection':'Select all')+'</button>'+(fileSelected.size?'<span>'+fileSelected.size+' selected</span><button type="button" data-action="files-download-selected">Download</button><button type="button" data-action="files-delete-selected">Delete</button>':'');}
@@ -2665,8 +2734,8 @@
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
     if(event.target.id==='file-search'||event.target.id==='student-directory-search'||event.target.matches('[data-file-select]'))handleChanges(event);
-    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
-    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
