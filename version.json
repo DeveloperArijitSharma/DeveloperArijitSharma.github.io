@@ -1,9 +1,9 @@
 {
   "name": "Lodha Inspiro Web",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "source": "Lodha-Inspiro Web",
-  "githubBranch": "release/6.0.0-tasks",
-  "releaseDate": "2026-12-24",
+  "githubBranch": "fix/6.0.1-workspace-polish",
+  "releaseDate": "2026-12-25",
   "releaseNotes": [
     "6.0.0 first feature milestone: adds Inspiro Tasks as a dedicated workspace application.",
     "Smart lists: Today, Scheduled, All, Flagged, Completed and Assigned to Me.",
@@ -16,8 +16,13 @@
     "Adds Inspiro Calendar with month, week, day, agenda and year views, personal/school events, recurring schedules, and Classroom/Tasks deadline overlays.",
     "Files adds Recents, Starred, Grid/List/Gallery views, previews and multi-select actions.",
     "Messages adds conversation search, message search, quick reactions and own-message editing and soft deletion.",
-    "Messages can attach Files marked as school-shared; recipients open them using the existing private file storage permissions."
+    "Messages can attach Files marked as school-shared; recipients open them using the existing private file storage permissions.",
+    "6.0.1 applies the missing Tasks, Calendar, classroom grading feedback and Messages attachment migrations to the active website Supabase project.",
+    "Adds an 8-second Lodha Inspiro-branded intro for sign-in and sign-out.",
+    "Students no longer see the School admin navigation item.",
+    "Adds distinct alarm clock, calendar, mail and folder icons with consistent sidebar alignment.",
+    "Adds an in-app notification centre, optional browser notifications and a clearer repeating alarm sound."
   ],
   "baseBranch": "main",
-  "releaseBranch": "release/6.0.0-tasks"
+  "releaseBranch": "fix/6.0.1-workspace-polish"
 }

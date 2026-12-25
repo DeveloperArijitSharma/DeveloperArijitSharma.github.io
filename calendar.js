@@ -125,8 +125,8 @@ async function click(s,e){
  else if(d.calFilter){s.filter=d.calFilter;draw(s)}
  else if(d.calSelect){s.selected=d.calSelect;s.anchor=parse(d.calSelect);if(s.view==='year')s.view='month';if(s.view==='day'||s.view==='agenda')draw(s);else draw(s)}
  else if(d.calNew){s.selected=d.calNew;s.editor={};draw(s)}
- else if(d.calToday){s.selected=todayKey();s.anchor=new Date();draw(s)}
- else if(d.calPrev||d.calNext){const dir=d.calPrev?-1:1,base=parse(s.selected);if(s.view==='year')base.setFullYear(base.getFullYear()+dir);else if(s.view==='month')base.setMonth(base.getMonth()+dir);else if(s.view==='week')base.setDate(base.getDate()+dir*7);else base.setDate(base.getDate()+dir);s.selected=key(base);draw(s)}
+ else if('calToday' in d){s.selected=todayKey();s.anchor=new Date();draw(s)}
+ else if('calPrev' in d||'calNext' in d){const dir='calPrev' in d?-1:1,base=parse(s.selected);if(s.view==='year')base.setFullYear(base.getFullYear()+dir);else if(s.view==='month')base.setMonth(base.getMonth()+dir);else if(s.view==='week')base.setDate(base.getDate()+dir*7);else base.setDate(base.getDate()+dir);s.selected=key(base);draw(s)}
  else if(d.calClose){if(d.calClose==='editor')s.editor=null;if(d.calClose==='detail')s.detail=null;draw(s)}
  else if(d.calOpen){const found=s.events.find(x=>x.id===d.calOpen);if(found){s.detail=found;draw(s)}}
  else if(d.calEdit){const found=s.events.find(x=>x.id===d.calEdit);s.detail=null;s.editor=found||null;draw(s)}

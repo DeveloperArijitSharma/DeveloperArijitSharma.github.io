@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
-test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
+test('Lodha Inspiro 6.0.1 demo workspace browser smoke test', async () => {
   const port = 4173;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
@@ -32,11 +32,10 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
     page.on('pageerror', error => pageErrors.push(error.message));
 
     await page.goto(origin, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForFunction(() => {
-      const note = document.querySelector('#auth-connection-note')?.textContent || '';
-      return note !== 'Your learning space is protected with secure sign-in.';
-    }, null, { timeout: 30000 });
-
+    await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 30000 });
+    const initialIntroStarted = Date.now();
+    await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
+    assert.ok(Date.now() - initialIntroStarted >= 8000, 'the first Lodha intro must run for at least eight seconds');
     await page.waitForFunction(() => {
       const screen = document.querySelector('#auth-screen');
       return screen && !screen.classList.contains('hidden') && !!screen.querySelector('.auth-card');
@@ -77,10 +76,23 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
     await page.setViewportSize({ width: 1440, height: 960 });
 
     await page.locator('#demo-enter').click();
+    await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 3000 });
+    const loginIntroStarted = Date.now();
+    await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
+    assert.ok(Date.now() - loginIntroStarted >= 8000, 'sign-in transition must run for at least eight seconds');
     await page.locator('#app-shell:not(.hidden)').waitFor({ timeout: 15000 });
-    await page.waitForFunction(() => document.querySelector('#page-content h1')?.textContent === 'Overview');
+    await page.waitForTimeout(1200);
+    const initialPageState = await page.evaluate(() => ({
+      shellClass: document.querySelector('#app-shell')?.className,
+      contentText: document.querySelector('#page-content')?.innerText,
+      contentHtml: document.querySelector('#page-content')?.innerHTML?.slice(0,2400),
+      authClass: document.querySelector('#auth-screen')?.className,
+      splashClass: document.querySelector('#inspiro-splash')?.className
+    }));
+    const initialHeading = await page.locator('#page-content h1').textContent().catch(() => '');
+    assert.equal(initialHeading, 'Overview', 'initial demo page should render: ' + JSON.stringify(initialPageState) + ' | browser errors: ' + JSON.stringify(pageErrors));
 
-    assert.equal(await page.locator('#environment-tag').innerText(), 'v6.0.0');
+    assert.equal(await page.locator('#environment-tag').innerText(), 'v6.0.1');
 
     const pages = [
       ['overview', 'Overview'],
@@ -96,7 +108,6 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
       ['planner', 'Planner & reminders'],
       ['alarms', 'Alarms'],
       ['family', 'Parent overview'],
-      ['admin', 'School administration'],
       ['settings', 'Settings']
     ];
 
@@ -173,10 +184,8 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
       }
     }
     await page.setViewportSize({ width: 1440, height: 960 });
-    // Demo mode must never expose administrator-only controls.
-    await page.locator('.nav-item[data-page="admin"]').click();
-    await page.locator('#page-content .key-warning').waitFor();
-    assert.match(await page.locator('#page-content .key-warning').innerText(), /local Demo workspace/i);
+    // Student and demo workspaces must not expose the School admin navigation item.
+    assert.equal(await page.locator('.nav-item[data-page="admin"]').isVisible(), false);
     assert.equal(await page.getByText('Manage school access', { exact: true }).count(), 0);
 
     // Create a notebook and verify it persists in the isolated demo browser.
@@ -186,6 +195,14 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
     await page.locator('#new-notebook-summary').fill('Created by the automated browser test.');
     await page.locator('button[form="create-notebook-form"]').click();
     await page.getByText('4.2.0 Browser QA Notebook', { exact: true }).waitFor();
+
+    // Create a task and verify the task workspace saves it in demo mode.
+    await page.locator('.nav-item[data-page="tasks"]').click();
+    await page.locator('[data-view="all"]').click();
+    await page.locator('[data-new-task]').first().click();
+    await page.locator('[data-task-form] [name="title"]').fill('6.0.1 Tasks browser check');
+    await page.locator('[data-task-form] button[type="submit"]').click();
+    await page.getByText('6.0.1 Tasks browser check', { exact: true }).waitFor();
 
     // Create a folder in the local File Manager.
     await page.locator('.nav-item[data-page="files"]').click();
@@ -244,6 +261,15 @@ test('Lodha Inspiro 5.0.0 demo workspace browser smoke test', async () => {
       assert.ok(layout.contentScrollWidth <= layout.contentWidth + 1, 'page overflow at ' + width + 'px: ' + JSON.stringify(layout));
       assert.deepEqual(layout.overflowingButtons, [], 'button overflow at ' + width + 'px: ' + JSON.stringify(layout.overflowingButtons));
     }
+    // Sign-out also uses the branded eight-second transition.
+    await page.locator('.nav-item[data-page="settings"]').click();
+    await page.locator('[data-action="sign-out"]').click();
+    await page.locator('#inspiro-splash:not(.hidden)').waitFor({ timeout: 3000 });
+    const logoutIntroStarted = Date.now();
+    await page.waitForFunction(() => document.querySelector('#inspiro-splash')?.classList.contains('hidden'), null, { timeout: 15000 });
+    assert.ok(Date.now() - logoutIntroStarted >= 8000, 'sign-out transition must run for at least eight seconds');
+    await page.locator('#auth-screen:not(.hidden)').waitFor();
+
     assert.deepEqual(pageErrors, [], 'browser pages should not throw uncaught JavaScript errors');
     await context.close();
   } finally {

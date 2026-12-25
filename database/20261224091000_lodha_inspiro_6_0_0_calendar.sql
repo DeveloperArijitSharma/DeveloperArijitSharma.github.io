@@ -25,12 +25,12 @@ create policy inspiro_calendar_select on public.inspiro_calendar_events for sele
  using(owner_id=(select auth.uid()) or scope='school');
 drop policy if exists inspiro_calendar_insert on public.inspiro_calendar_events;
 create policy inspiro_calendar_insert on public.inspiro_calendar_events for insert to authenticated
- with check(created_by=(select auth.uid()) and ((scope='personal' and owner_id=(select auth.uid())) or (scope='school' and owner_id is null and public.current_school_role() in ('teacher','admin','coordinator','staff','office'))));
+ with check(created_by=(select auth.uid()) and ((scope='personal' and owner_id=(select auth.uid())) or (scope='school' and owner_id is null and private.current_school_role() in ('teacher','admin','coordinator','staff','office'))));
 drop policy if exists inspiro_calendar_update on public.inspiro_calendar_events;
 create policy inspiro_calendar_update on public.inspiro_calendar_events for update to authenticated
- using((scope='personal' and owner_id=(select auth.uid())) or (scope='school' and created_by=(select auth.uid()) and public.current_school_role() in ('teacher','admin','coordinator','staff','office')))
- with check((scope='personal' and owner_id=(select auth.uid()) and created_by=(select auth.uid())) or (scope='school' and owner_id is null and created_by=(select auth.uid()) and public.current_school_role() in ('teacher','admin','coordinator','staff','office')));
+ using((scope='personal' and owner_id=(select auth.uid())) or (scope='school' and created_by=(select auth.uid()) and private.current_school_role() in ('teacher','admin','coordinator','staff','office')))
+ with check((scope='personal' and owner_id=(select auth.uid()) and created_by=(select auth.uid())) or (scope='school' and owner_id is null and created_by=(select auth.uid()) and private.current_school_role() in ('teacher','admin','coordinator','staff','office')));
 drop policy if exists inspiro_calendar_delete on public.inspiro_calendar_events;
 create policy inspiro_calendar_delete on public.inspiro_calendar_events for delete to authenticated
- using((scope='personal' and owner_id=(select auth.uid())) or (scope='school' and created_by=(select auth.uid()) and public.current_school_role() in ('teacher','admin','coordinator','staff','office')));
+ using((scope='personal' and owner_id=(select auth.uid())) or (scope='school' and created_by=(select auth.uid()) and private.current_school_role() in ('teacher','admin','coordinator','staff','office')));
 grant select,insert,update,delete on public.inspiro_calendar_events to authenticated;

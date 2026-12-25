@@ -8,15 +8,15 @@ const read=name=>readFile(path.join(root,name),'utf8');
 test('Inspiro Tasks is connected to the application',async()=>{
  const html=await read('index.html'),app=await read('app.js'),sw=await read('sw.js');
  assert.match(html,/data-page="tasks"/);
- assert.match(html,/tasks\.js\?v=6\.0\.0/);
- assert.match(html,/tasks\.css\?v=6\.0\.0/);
+ assert.match(html,/tasks\.js\?v=6\.0\.1/);
+ assert.match(html,/tasks\.css\?v=6\.0\.1/);
  assert.match(app,/case'tasks':window\.InspiroTasks\.mount/);
- assert.match(app,/APP_VERSION = '6\.0\.0'/);
- assert.match(sw,/tasks\.js\?v=6\.0\.0/);
+ assert.match(app,/APP_VERSION = '6\.0\.1'/);
+ assert.match(sw,/tasks\.js\?v=6\.0\.1/);
 });
 test('Tasks contains smart lists and full task properties',async()=>{
  const js=await read('tasks.js');
- for(const term of ['today','scheduled','flagged','completed','Assigned to Me','repeat_rule','parent_id','priority','tags','data-task-form','data-list-form','data-sub-form','data-undo','data-notifications'])assert.ok(js.includes(term),'missing '+term);
+ for(const term of ["'newTask' in d","'newList' in d","'clearTag' in d","'notifications' in d",'today','scheduled','flagged','completed','Assigned to Me','repeat_rule','parent_id','priority','tags','data-task-form','data-list-form','data-sub-form','data-undo','data-notifications'])assert.ok(js.includes(term),'missing '+term);
 });
 test('Tasks use owner-scoped database tables and RLS',async()=>{
  const sql=await read('database/20261224090000_lodha_inspiro_6_0_0_tasks.sql');

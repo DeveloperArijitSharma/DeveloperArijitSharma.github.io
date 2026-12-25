@@ -12,10 +12,10 @@ test('release metadata and visible version agree', async () => {
   const html = await read('index.html');
   const sw = await read('sw.js');
   const meta = JSON.parse(await read('version.json'));
-  assert.equal(meta.version, '6.0.0');
-  assert.match(app, /APP_VERSION\s*=\s*'6\.0\.0'/);
-  assert.match(html, /Student Workspace · v6\.0\.0/);
-  assert.match(sw, /lodha-inspiro-shell-v600-workspace1/);
+  assert.equal(meta.version, '6.0.1');
+  assert.match(app, /APP_VERSION\s*=\s*'6\.0\.1'/);
+  assert.match(html, /Student Workspace · v6\.0\.1/);
+  assert.match(sw, /lodha-inspiro-shell-v601-workspace1/);
 });
 
 test('existing navigation remains present', async () => {
@@ -84,7 +84,7 @@ test('Supabase client is deferred until a cloud session or sign-in is needed', a
 
 test('static service worker delivery is cache-first without repeat background downloads', async () => {
   const sw = await read('sw.js');
-  assert.match(sw, /lodha-inspiro-shell-v600-workspace1/);
+  assert.match(sw, /lodha-inspiro-shell-v601-workspace1/);
   assert.match(sw, /if\(cached\)return cached/);
   assert.doesNotMatch(sw, /const update=fetch\(request\)/);
 });
@@ -96,8 +96,8 @@ test('low-power mode reduces decorative rendering and network polling', async ()
   assert.match(app, /performanceLite/);
   assert.match(app, /\['slow-2g','2g','3g'\]/);
   assert.match(app, /connection\?\.rtt/);
-  assert.match(app, /setInterval\(\(\)=>\{if\(!document\.hidden\)checkDueAlarms\(\);\},60000\)/);
-  assert.match(app, /setInterval\(\(\)=>\{if\(!document\.hidden\)checkDueReminders\(\);\},60000\)/);
+  assert.match(app, /setInterval\(\(\)=>\{void checkDueAlarms\(\);\},30000\)/);
+  assert.match(app, /setInterval\(\(\)=>\{void checkDueReminders\(\);\},30000\)/);
   assert.match(css, /body\.performance-lite \.liquid-cursor/);
   assert.match(css, /body\.performance-lite \.auth-card/);
 });

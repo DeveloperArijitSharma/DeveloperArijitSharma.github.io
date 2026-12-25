@@ -103,8 +103,8 @@ async function click(s,e){
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  try{
  if(d.view){s.view=d.view;s.query='';s.tag='';draw(s)}
- else if(d.newTask){s.editor={list_id:s.view.startsWith('list:')?s.view.slice(5):null};draw(s)}
- else if(d.newList){s.listEditor={};draw(s)}
+ else if('newTask' in d){s.editor={list_id:s.view.startsWith('list:')?s.view.slice(5):null};draw(s)}
+ else if('newList' in d){s.listEditor={};draw(s)}
  else if(d.close){if(d.close==='task')s.editor=null;if(d.close==='list')s.listEditor=null;if(d.close==='sub')s.subParent=null;draw(s)}
  else if(d.edit){s.editor=s.tasks.find(x=>x.id===d.edit)||null;draw(s)}
  else if(d.done)await toggle(s,d.done)
@@ -112,13 +112,13 @@ async function click(s,e){
  else if(d.expand){s.expanded.has(d.expand)?s.expanded.delete(d.expand):s.expanded.add(d.expand);draw(s)}
  else if(d.addSub){s.subParent=d.addSub;draw(s)}
  else if(d.tag){s.tag=d.tag;draw(s)}
- else if(d.clearTag){s.tag='';draw(s)}
+ else if('clearTag' in d){s.tag='';draw(s)}
  else if(d.listEdit){s.listEditor=s.lists.find(x=>x.id===d.listEdit)||{};draw(s)}
  else if(d.delete){if(confirm('Delete this task and its subtasks?'))await deleteTask(s,d.delete)}
  else if(d.deleteList)await deleteList(s,d.deleteList)
- else if(d.undo)await undo(s)
- else if(d.notifications){if(!('Notification'in window))throw Error('Notifications are not supported in this browser.');const p=await Notification.requestPermission();s.info=p==='granted'?'Browser reminders enabled.':'Notification permission was not granted.';draw(s)}
- else if(d.openClassroom)document.querySelector('.nav-item[data-page="classwork"]')?.click()
+ else if('undo' in d)await undo(s)
+ else if('notifications' in d){if(!('Notification'in window))throw Error('Notifications are not supported in this browser.');const p=await Notification.requestPermission();s.info=p==='granted'?'Browser reminders enabled.':'Notification permission was not granted.';draw(s)}
+ else if('openClassroom' in d)document.querySelector('.nav-item[data-page="classwork"]')?.click()
  else if(d.file)await openFile(s,d.file)
  }catch(x){s.error=x.message||'That action could not be completed.';draw(s)}
 }
@@ -145,7 +145,7 @@ async function undo(s){if(!s.undo)return;const u=s.undo;if(u.kind==='restore'){c
 async function deleteList(s,id){if(!confirm('Delete this list? Its tasks will move to All.'))return;for(const t of s.tasks.filter(x=>x.list_id===id)){t.list_id=null;await write(s,'inspiro_tasks',t)}await remove(s,'inspiro_task_lists',id);s.tasks=s.tasks.map(x=>x.list_id===id?{...x,list_id:null}:x);s.lists=s.lists.filter(x=>x.id!==id);s.view='all';s.listEditor=null;persist(s);draw(s)}
 async function openFile(s,id){const f=s.files.find(x=>x.id===id);if(!f)throw Error('File not found.');const r=await s.ctx.client.storage.from('file-manager').createSignedUrl(f.storage_path,120);if(r.error)throw r.error;window.open(r.data.signedUrl,'_blank','noopener,noreferrer')}
 async function drop(s,e){if(!s.drag)return;const target=e.target.closest('[data-drop]');if(!target||target.dataset.drop===s.drag)return;e.preventDefault();const arr=filtered(s),a=arr.findIndex(x=>x.id===s.drag),b=arr.findIndex(x=>x.id===target.dataset.drop);if(a<0||b<0)return;const item=arr.splice(a,1)[0];arr.splice(b,0,item);for(let i=0;i<arr.length;i++){arr[i].sort_order=i;await write(s,'inspiro_tasks',arr[i])}s.drag=null;persist(s);draw(s)}
-async function checkDue(s){if(!('Notification'in window)||Notification.permission!=='granted')return;for(const t of s.tasks){if(t.completed||!t.due_at||t.due_notification_sent_at||new Date(t.due_at)>new Date())continue;new Notification('Inspiro Tasks',{body:t.title,tag:'in-tasks-'+t.id});t.due_notification_sent_at=new Date().toISOString();if(cloud(s))await write(s,'inspiro_tasks',t)}persist(s)}
+async function checkDue(s){for(const t of s.tasks){if(t.completed||!t.due_at||t.due_notification_sent_at||new Date(t.due_at)>new Date())continue;if(window.InspiroNotify)window.InspiroNotify('Task reminder',t.title,'in-tasks-'+t.id);else if('Notification'in window&&Notification.permission==='granted')new Notification('Inspiro Tasks',{body:t.title,tag:'in-tasks-'+t.id});t.due_notification_sent_at=new Date().toISOString();if(cloud(s))await write(s,'inspiro_tasks',t)}persist(s)}
 function mount(root,ctx){const s={root,ctx:ctx||{},lists:[],tasks:[],files:[],attachments:[],assignments:[],submitted:new Set(),pending:[],view:'today',query:'',sort:'due',tag:'',expanded:new Set(),editor:null,listEditor:null,subParent:null,undo:null,info:'',error:'',loading:true,cloudBroken:false};activeRoot=root;activeState=s;root.__inspiroTasksState=s;bind(root);loadCache(s);load(s);if(!reminderTimer)reminderTimer=setInterval(()=>{if(activeState)checkDue(activeState).catch(()=>{})},60000)}
 window.InspiroTasks={mount};
 })();

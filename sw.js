@@ -1,14 +1,15 @@
-const CACHE_NAME='lodha-inspiro-shell-v600-workspace1';
+const CACHE_NAME='lodha-inspiro-shell-v601-workspace1';
 const APP_SHELL=[
   './',
   './index.html',
-  './styles.css?v=6.0.0',
-  './tasks.css?v=6.0.0',
-  './tasks.js?v=6.0.0',
-  './calendar.css?v=6.0.0',
-  './features-6.css?v=6.0.0',
-  './calendar.js?v=6.0.0',
-  './app.js?v=6.0.0',
+  './styles.css?v=6.0.1',
+  './assets/brand/lodha-inspiro-mark.svg',
+  './tasks.css?v=6.0.1',
+  './tasks.js?v=6.0.1',
+  './calendar.css?v=6.0.1',
+  './features-6.css?v=6.0.1',
+  './calendar.js?v=6.0.1',
+  './app.js?v=6.0.1',
   './config.js',
   './manifest.webmanifest',
   './assets/brand/supabase-logo.svg',
@@ -56,5 +57,14 @@ self.addEventListener('fetch',event=>{
       }
       return new Response('',{status:504,statusText:'Offline resource unavailable'});
     }
+  })());
+});
+
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of windows){if('focus'in client){await client.focus();return;}}
+    if(self.clients.openWindow)await self.clients.openWindow('./');
   })());
 });
