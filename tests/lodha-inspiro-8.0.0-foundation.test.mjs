@@ -59,3 +59,15 @@ test('release identifiers are consistently bumped to the inspection build',async
  assert.match(app,/APP_VERSION = '8\.0\.0'/);assert.match(html,/app\.js\?v=8\.0\.0/);
  assert.match(sw,/lodha-inspiro-shell-v800-inspection1/);
 });
+
+test('offline cache reconciles queued mutations with null and range filters',async()=>{
+ const app=await read('app.js'),sw=await read('sw.js');
+ assert.match(app,/function offlineFilterMatch\(row,params\)/);
+ assert.match(app,/value==='is\.null'\)matched=current===null\|\|current===undefined/);
+ assert.match(app,/value==='is\.not_null'\)matched=current!==null\&\&current!==undefined/);
+ assert.match(app,/value\.startsWith\('gte\.'\)/);
+ assert.match(app,/rows=rows\.filter\(row=>offlineFilterMatch\(row,target\.searchParams\)\)/);
+ assert.match(app,/window\.addEventListener\('online'/);
+ assert.match(app,/function flushOfflineQueue\(\)/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection1/);
+});
