@@ -57,7 +57,7 @@ test('release identifiers are consistently bumped to the inspection build',async
  assert.equal(meta.version,'8.0.0');assert.equal(meta.releaseStage,'development-inspection');assert.equal(meta.isFinalRelease,false);
  assert.equal(pkg.version,'8.0.0');
  assert.match(app,/APP_VERSION = '8\.0\.0'/);assert.match(html,/app\.js\?v=8\.0\.0/);
- assert.match(sw,/lodha-inspiro-shell-v800-inspection2/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection3/);
 });
 
 test('offline cache reconciles queued mutations with null and range filters',async()=>{
@@ -69,7 +69,7 @@ test('offline cache reconciles queued mutations with null and range filters',asy
  assert.match(app,/rows=rows\.filter\(row=>offlineFilterMatch\(row,target\.searchParams\)\)/);
  assert.match(app,/window\.addEventListener\('online'/);
  assert.match(app,/function flushOfflineQueue\(\)/);
- assert.match(sw,/lodha-inspiro-shell-v800-inspection2/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection3/);
 });
 
 test('Loading screen reuses the app brand image, font and staged 10-second sequence',async()=>{

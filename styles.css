@@ -1224,3 +1224,14 @@ body.liquid-cursor-off .liquid-cursor{display:none!important}
 .page-content{padding-left:11px;padding-right:11px}
 }
 @media(prefers-reduced-motion:reduce){.liquid-cursor,.inspiro-splash-progress-track span{transition:none}}
+
+/* Mobile Messages search row sizing: prevent the text-input min-height from touching the tabs. */
+@media(max-width:650px){
+  .conversation-list{grid-template-rows:48px 44px minmax(0,1fr);row-gap:0}
+  .conversation-list>.message-search-input{
+    height:32px;min-height:32px;max-height:32px;
+    margin:8px 10px;width:calc(100% - 20px);align-self:center
+  }
+  .conversation-list>.tabs{height:44px;min-height:44px;align-self:stretch}
+  .conversation-list>.tabs .tab{min-height:36px;align-self:center}
+}
