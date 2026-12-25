@@ -415,6 +415,7 @@
     return x===y?0:x<y?-1:1;
   }
   function offlineFilterMatch(row,params){
+    const specialCodes=[46,42,43,63,94,36,124,123,125,40,41,91,93,92];
     for(const [key,raw] of params.entries()){
       if(['select','order','limit','offset','columns','on_conflict','prefer','or','and'].includes(key))continue;
       const current=row?.[key];let value=raw,negate=false;
@@ -435,20 +436,14 @@
       else if(value.startsWith('lte.'))matched=offlineCompare(current,value.slice(4))<=0;
       else if(value.startsWith('like.')||value.startsWith('ilike.')){
         const insensitive=value.startsWith('ilike.'),pattern=value.slice(insensitive?6:5);
-        const escaped=pattern.replace(/[.*+?^${}()|[\]\\]/g,'\\  function offlineFilterMatch(row,params){
-    for(const [key,value] of params.entries()){
-      if(['select','order','limit','offset','columns','on_conflict','prefer','or','and'].includes(key))continue;
-      const current=row?.[key];if(value.startsWith('eq.')&&String(current??'')!==value.slice(3))return false;
-      if(value.startsWith('neq.')&&String(current??'')===value.slice(4))return false;
-      if(value.startsWith('is.')&&String(current??'')!==value.slice(3))return false;
-      if(value.startsWith('in.(')){
-        const values=value.slice(4,-1).split(',').map(part=>part.replace(/^"|"$/g,''));
-        if(!values.includes(String(current??'')))return false;
+        const escaped=pattern.split('').map(char=>specialCodes.includes(char.charCodeAt(0))?String.fromCharCode(92)+char:char).join('').replace(/%/g,'.*').replace(/_/g,'.');
+        matched=new RegExp('^'+escaped+'$',insensitive?'i':'').test(String(current??''));
       }
+      if(negate)matched=!matched;
+      if(!matched)return false;
     }
     return true;
-  }').replace(/%/g,'.*').replace(/_/g,'.');
-        matched=new RegExp('^'+escaped+'
+  }
   async function applyOfflineQueueToResponse(url,text){
     try{
       const target=new URL(url),table=target.pathname.split('/').pop();
