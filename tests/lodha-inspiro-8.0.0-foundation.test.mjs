@@ -9,7 +9,7 @@ const read=name=>readFile(path.join(root,name),'utf8');
 test('8.0.0 keeps the branded intro for both authentication states',async()=>{
  const html=await read('index.html'),app=await read('app.js'),css=await read('styles.css');
  assert.match(html,/id="inspiro-splash"/);
- assert.match(app,/await playInspiroIntro\(\)/);
+ assert.match(app,/Promise\.all\(\[playInspiroIntro\(\),backendReady\]\)/);
  assert.match(app,/void playInspiroIntro\(\)/);
  assert.match(app,/elapsed\/10000/);
  assert.match(css,/\.inspiro-splash-card/);

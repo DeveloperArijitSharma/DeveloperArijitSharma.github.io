@@ -8,13 +8,13 @@ const read=name=>readFile(path.join(root,name),'utf8');
 test('8.0.0 role navigation hides admin controls from students',async()=>{
  const app=await read('app.js'),css=await read('styles.css');
  assert.match(app,/if\(item\.dataset\.page==='admin'\)\{item\.hidden=!admin/);
- assert.match(app,/await playInspiroIntro\(\)/);
+ assert.match(app,/Promise\.all\(\[playInspiroIntro\(\),backendReady\]\)/);
  assert.match(app,/void playInspiroIntro\(\)/);
  assert.match(css,/body:not\(\.admin-mode\) \.nav-item\[data-page="admin"\]\{display:none!important\}/);
 });
-test('8.0.0 has a minimum eight-second Lodha intro and notification history',async()=>{
- const app=await read('app.js'),html=await read('index.html'),css=await read('styles.css'),logo=await read('assets/brand/lodha-inspiro-mark.svg');
- assert.match(app,/now-started\)\/8200/);
+test('8.0.0 has a minimum ten-second Lodha intro and notification history',async()=>{
+ const app=await read('app.js'),html=await read('index.html'),css=await read('styles.css'),logo=await read('assets/brand/supabase-logo.svg');
+ assert.match(app,/elapsed\/10000/);
  assert.match(app,/window\.InspiroNotify=notifyInspiro/);
  assert.match(app,/function openNotificationCenter/);
  assert.match(html,/id="inspiro-splash"/);
@@ -42,5 +42,5 @@ test('the saved Calendar migration uses the private school-role helper',async()=
 test('release version and app shell assets are bumped consistently',async()=>{
  const meta=JSON.parse(await read('version.json')),html=await read('index.html'),sw=await read('sw.js'),app=await read('app.js');
  assert.equal(meta.version,'8.0.0');assert.match(app,/APP_VERSION = '8\.0\.0'/);assert.match(html,/v8\.0\.0/);
- assert.match(sw,/lodha-inspiro-shell-v800-inspection1/);assert.match(sw,/lodha-inspiro-mark\.svg/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection2/);assert.match(sw,/lodha-inspiro-mark\.svg/);
 });

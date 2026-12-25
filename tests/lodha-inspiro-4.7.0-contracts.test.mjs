@@ -15,7 +15,7 @@ test('release metadata and visible version agree', async () => {
   assert.equal(meta.version, '8.0.0');
   assert.match(app, /APP_VERSION\s*=\s*'8\.0\.0'/);
   assert.match(html, /Student Workspace · v8\.0\.0/);
-  assert.match(sw, /lodha-inspiro-shell-v800-inspection1/);
+  assert.match(sw, /lodha-inspiro-shell-v800-inspection2/);
 });
 
 test('existing navigation remains present', async () => {
@@ -84,7 +84,7 @@ test('Supabase client is deferred until a cloud session or sign-in is needed', a
 
 test('static service worker delivery is cache-first without repeat background downloads', async () => {
   const sw = await read('sw.js');
-  assert.match(sw, /lodha-inspiro-shell-v800-inspection1/);
+  assert.match(sw, /lodha-inspiro-shell-v800-inspection2/);
   assert.match(sw, /if\(cached\)return cached/);
   assert.doesNotMatch(sw, /const update=fetch\(request\)/);
 });
