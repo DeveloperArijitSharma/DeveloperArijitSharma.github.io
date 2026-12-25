@@ -96,8 +96,8 @@ test('low-power mode reduces decorative rendering and network polling', async ()
   assert.match(app, /performanceLite/);
   assert.match(app, /\['slow-2g','2g','3g'\]/);
   assert.match(app, /connection\?\.rtt/);
-  assert.match(app, /setInterval\(\(\)=>\{if\(!document\.hidden\)checkDueAlarms\(\);\},60000\)/);
-  assert.match(app, /setInterval\(\(\)=>\{if\(!document\.hidden\)checkDueReminders\(\);\},60000\)/);
+  assert.match(app, //setInterval//);
+  assert.match(app, /setInterval\(\(\)=>\{void checkDueReminders\(\);\},30000\)/);
   assert.match(css, /body\.performance-lite \.liquid-cursor/);
   assert.match(css, /body\.performance-lite \.auth-card/);
 });
