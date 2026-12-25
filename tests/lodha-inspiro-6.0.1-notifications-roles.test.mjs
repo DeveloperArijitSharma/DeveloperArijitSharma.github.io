@@ -42,5 +42,5 @@ test('the saved Calendar migration uses the private school-role helper',async()=
 test('release version and app shell assets are bumped consistently',async()=>{
  const meta=JSON.parse(await read('version.json')),html=await read('index.html'),sw=await read('sw.js'),app=await read('app.js');
  assert.equal(meta.version,'8.0.0');assert.match(app,/APP_VERSION = '8\.0\.0'/);assert.match(html,/v8\.0\.0/);
- assert.match(sw,/lodha-inspiro-shell-v800-workspace1/);assert.match(sw,/lodha-inspiro-mark\.svg/);
+ assert.match(sw,/lodha-inspiro-shell-v800-inspection1/);assert.match(sw,/lodha-inspiro-mark\.svg/);
 });
