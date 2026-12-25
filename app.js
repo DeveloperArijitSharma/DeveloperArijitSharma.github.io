@@ -2692,7 +2692,7 @@
   document.addEventListener('input',event=>{
     if(event.target.id==='global-search-input')renderSearchResults();
     if(event.target.id==='file-search'||event.target.id==='student-directory-search'||event.target.matches('[data-file-select]'))handleChanges(event);
-    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
+    if(event.target.id==='chat-search'){const q=event.target.value.toLowerCase();$$('.conversation-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
     if(event.target.id==='message-search'){const q=event.target.value.toLowerCase();$$('.message-line').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});}
   });
   document.addEventListener('keydown',event=>{
